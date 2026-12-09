@@ -498,13 +498,13 @@ export default function HomePage() {
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[#F8FAFC] text-[#0F1E3D]">
-      {/* Roomy Header with Navigation Links */}
+      {/* Roomy Header: Logo Left, Links Centered, CTA Right */}
       <header className="shrink-0 border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3.5 sm:px-6 sm:py-4">
+        <div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto] items-center gap-4 px-5 py-3.5 sm:px-6 sm:py-4 md:grid-cols-[1fr_auto_1fr]">
           <button
             type="button"
             onClick={() => setStage("landing")}
-            className="flex items-center gap-3 rounded-xl px-1 py-0.5 text-left transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/30"
+            className="justify-self-start flex items-center gap-3 rounded-xl px-1 py-0.5 text-left transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/30"
           >
             <img
               src="/eventwise-logo.svg"
@@ -516,19 +516,22 @@ export default function HomePage() {
             </span>
           </button>
 
-          <nav aria-label="Primary" className="flex items-center gap-4 sm:gap-6">
-            <div className="hidden items-center gap-5 text-xs font-medium text-slate-600 md:flex">
-              <Link href="/about" className="transition hover:text-[#1E4EEB]">
-                About Us
-              </Link>
-              <Link href="/terms" className="transition hover:text-[#1E4EEB]">
-                Terms &amp; Conditions
-              </Link>
-              <Link href="/privacy" className="transition hover:text-[#1E4EEB]">
-                Privacy Policy
-              </Link>
-            </div>
+          <nav
+            aria-label="Primary"
+            className="hidden items-center justify-center gap-6 text-xs font-medium text-slate-600 md:flex"
+          >
+            <Link href="/about" className="transition hover:text-[#1E4EEB]">
+              About Us
+            </Link>
+            <Link href="/terms" className="transition hover:text-[#1E4EEB]">
+              Terms &amp; Conditions
+            </Link>
+            <Link href="/privacy" className="transition hover:text-[#1E4EEB]">
+              Privacy Policy
+            </Link>
+          </nav>
 
+          <div className="justify-self-end flex items-center gap-3">
             {hasExistingPlan && stage !== "results" && (
               <button
                 type="button"
@@ -547,7 +550,7 @@ export default function HomePage() {
                 Plan an event
               </button>
             )}
-          </nav>
+          </div>
         </div>
       </header>
 
