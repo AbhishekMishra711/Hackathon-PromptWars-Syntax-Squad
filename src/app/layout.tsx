@@ -25,7 +25,7 @@ export const metadata: Metadata = {
     process.env.NEXT_PUBLIC_SITE_URL ||
       (process.env.VERCEL_URL
         ? `https://${process.env.VERCEL_URL}`
-        : "http://localhost:3000")
+        : "https://eventwise-ai-xi.vercel.app")
   ),
   title: {
     default: "Eventwise | Plan, check and finalize your event",

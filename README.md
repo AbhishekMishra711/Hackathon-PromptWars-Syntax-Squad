@@ -7,7 +7,7 @@ Built for **PromptWars x Syntax Squad** (*Problem Statement: The Agent Trio*). G
 
 ## Live Link
 
-- **Live Web App:** _Add deployed URL here_
+- **Live Web App:** https://eventwise-ai-xi.vercel.app/
 
 ---
 
