@@ -205,13 +205,13 @@ export function PlanResultsPanel({
               <div className="mb-1 text-[11px] font-medium text-slate-500">
                 Draft Version
               </div>
-              <div className="grid grid-cols-2 gap-1 rounded-lg border border-slate-200 bg-white p-0.5 sm:grid-cols-3">
+              <div className="flex gap-1 rounded-lg border border-slate-200 bg-white p-0.5">
                 {plans.map((p, idx) => (
                   <button
                     key={p.version}
                     type="button"
                     onClick={() => onSelectVersion(idx)}
-                    className={`rounded-md py-1 font-mono text-xs transition ${
+                    className={`flex-1 rounded-md py-1 font-mono text-xs transition ${
                       idx === selectedVersionIndex
                         ? "bg-[#1E4EEB] text-white"
                         : "text-slate-600 hover:text-[#0F1E3D]"
@@ -341,54 +341,70 @@ export function PlanResultsPanel({
             </div>
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="rounded-xl border border-blue-200 border-t-4 border-t-[#1E4EEB] bg-blue-50/40 p-3.5">
-                <div className="text-[11px] font-semibold text-[#1E4EEB]">
-                  Total Budget
-                </div>
-                <div className="mt-1 font-mono text-base font-bold text-[#0F1E3D]">
-                  {formatMoney(input.budget, input.currency)}
+              <div className="overflow-hidden rounded-xl border border-blue-200 bg-blue-50/40">
+                <div className="h-1 w-full bg-[#1E4EEB]" />
+                <div className="p-3.5">
+                  <div className="text-[11px] font-semibold text-[#1E4EEB]">
+                    Total Budget
+                  </div>
+                  <div className="mt-1 font-mono text-base font-bold text-[#0F1E3D]">
+                    {formatMoney(input.budget, input.currency)}
+                  </div>
                 </div>
               </div>
-              <div className="rounded-xl border border-indigo-200 border-t-4 border-t-indigo-600 bg-indigo-50/40 p-3.5">
-                <div className="text-[11px] font-semibold text-indigo-700">
-                  Planned Spend
-                </div>
-                <div
-                  className={`mt-1 font-mono text-base font-bold ${
-                    isOverBudget ? "text-red-600" : "text-indigo-700"
-                  }`}
-                >
-                  {formatMoney(plan.totalAllocated, input.currency)}
+              <div className="overflow-hidden rounded-xl border border-indigo-200 bg-indigo-50/40">
+                <div className="h-1 w-full bg-indigo-600" />
+                <div className="p-3.5">
+                  <div className="text-[11px] font-semibold text-indigo-700">
+                    Planned Spend
+                  </div>
+                  <div
+                    className={`mt-1 font-mono text-base font-bold ${
+                      isOverBudget ? "text-red-600" : "text-indigo-700"
+                    }`}
+                  >
+                    {formatMoney(plan.totalAllocated, input.currency)}
+                  </div>
                 </div>
               </div>
               <div
-                className={`rounded-xl border border-t-4 p-3.5 ${
+                className={`overflow-hidden rounded-xl border ${
                   remaining < 0
-                    ? "border-red-200 border-t-red-600 bg-red-50/40"
-                    : "border-emerald-200 border-t-emerald-600 bg-emerald-50/40"
+                    ? "border-red-200 bg-red-50/40"
+                    : "border-emerald-200 bg-emerald-50/40"
                 }`}
               >
                 <div
-                  className={`text-[11px] font-semibold ${
-                    remaining < 0 ? "text-red-700" : "text-emerald-700"
+                  className={`h-1 w-full ${
+                    remaining < 0 ? "bg-red-600" : "bg-emerald-600"
                   }`}
-                >
-                  Remaining
-                </div>
-                <div
-                  className={`mt-1 font-mono text-base font-bold ${
-                    remaining < 0 ? "text-red-600" : "text-emerald-700"
-                  }`}
-                >
-                  {formatMoney(remaining, input.currency)}
+                />
+                <div className="p-3.5">
+                  <div
+                    className={`text-[11px] font-semibold ${
+                      remaining < 0 ? "text-red-700" : "text-emerald-700"
+                    }`}
+                  >
+                    Remaining
+                  </div>
+                  <div
+                    className={`mt-1 font-mono text-base font-bold ${
+                      remaining < 0 ? "text-red-600" : "text-emerald-700"
+                    }`}
+                  >
+                    {formatMoney(remaining, input.currency)}
+                  </div>
                 </div>
               </div>
-              <div className="rounded-xl border border-amber-200 border-t-4 border-t-amber-500 bg-amber-50/40 p-3.5">
-                <div className="text-[11px] font-semibold text-amber-800">
-                  Checklist
-                </div>
-                <div className="mt-1 font-mono text-base font-bold text-amber-900">
-                  {completedCount} of {plan.checklist.length} done
+              <div className="overflow-hidden rounded-xl border border-amber-200 bg-amber-50/40">
+                <div className="h-1 w-full bg-amber-500" />
+                <div className="p-3.5">
+                  <div className="text-[11px] font-semibold text-amber-800">
+                    Checklist
+                  </div>
+                  <div className="mt-1 font-mono text-base font-bold text-amber-900">
+                    {completedCount} of {plan.checklist.length} done
+                  </div>
                 </div>
               </div>
             </div>
@@ -399,7 +415,7 @@ export function PlanResultsPanel({
                 type="button"
                 aria-expanded={showBriefDetails}
                 onClick={() => setShowBriefDetails((v) => !v)}
-                className="flex w-full items-center justify-between text-left text-xs font-semibold text-[#0F1E3D]"
+                className="flex w-full items-center justify-between rounded-lg text-left text-xs font-semibold text-[#0F1E3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/30"
               >
                 <span>Event Brief Details</span>
                 <span className="font-mono text-[#1E4EEB]">

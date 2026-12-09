@@ -60,16 +60,30 @@ function AnimatedCounter({
 }
 
 function agentAccentClass(agent: AgentName, flagged?: boolean): string {
-  if (flagged) return "border-red-200 border-l-4 border-l-red-500 bg-red-50/35";
+  if (flagged) return "border-red-200 bg-red-50/35";
   switch (agent) {
     case "Mastermind":
-      return "border-slate-200 border-l-4 border-l-[#1E4EEB] bg-white";
+      return "border-blue-200/80 bg-white";
     case "Workhorse":
-      return "border-slate-200 border-l-4 border-l-teal-600 bg-white";
+      return "border-teal-200/80 bg-white";
     case "Devil's Advocate":
-      return "border-slate-200 border-l-4 border-l-amber-500 bg-white";
+      return "border-amber-200/80 bg-white";
     default:
       return "border-slate-200 bg-white";
+  }
+}
+
+function agentDotClass(agent: AgentName, flagged?: boolean): string {
+  if (flagged) return "bg-red-500";
+  switch (agent) {
+    case "Mastermind":
+      return "bg-[#1E4EEB]";
+    case "Workhorse":
+      return "bg-teal-600";
+    case "Devil's Advocate":
+      return "bg-amber-500";
+    default:
+      return "bg-slate-400";
   }
 }
 
@@ -317,71 +331,87 @@ export function AgentPipelinePanel({
     <div className="space-y-4">
       {/* Live Dynamic Budget Tracker */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-xl border border-blue-200 border-t-4 border-t-[#1E4EEB] bg-blue-50/40 p-3.5">
-          <div className="text-[11px] font-semibold text-[#1E4EEB]">
-            Total Budget
-          </div>
-          <div className="mt-1 font-mono text-base font-bold text-[#0F1E3D]">
-            {formatMoney(budgetLimit, currency)}
+        <div className="overflow-hidden rounded-xl border border-blue-200 bg-blue-50/40">
+          <div className="h-1 w-full bg-[#1E4EEB]" />
+          <div className="p-3.5">
+            <div className="text-[11px] font-semibold text-[#1E4EEB]">
+              Total Budget
+            </div>
+            <div className="mt-1 font-mono text-base font-bold text-[#0F1E3D]">
+              {formatMoney(budgetLimit, currency)}
+            </div>
           </div>
         </div>
 
-        <div className="rounded-xl border border-indigo-200 border-t-4 border-t-indigo-600 bg-indigo-50/40 p-3.5">
-          <div className="text-[11px] font-semibold text-indigo-700">
-            Current Spend
-          </div>
-          <div
-            className={`mt-1 font-mono text-base font-bold ${
-              currentSpend > budgetLimit ? "text-red-600" : "text-indigo-700"
-            }`}
-          >
-            {latestPlan ? (
-              <AnimatedCounter value={currentSpend} currency={currency} />
-            ) : (
-              "—"
-            )}
+        <div className="overflow-hidden rounded-xl border border-indigo-200 bg-indigo-50/40">
+          <div className="h-1 w-full bg-indigo-600" />
+          <div className="p-3.5">
+            <div className="text-[11px] font-semibold text-indigo-700">
+              Current Spend
+            </div>
+            <div
+              className={`mt-1 font-mono text-base font-bold ${
+                currentSpend > budgetLimit ? "text-red-600" : "text-indigo-700"
+              }`}
+            >
+              {latestPlan ? (
+                <AnimatedCounter value={currentSpend} currency={currency} />
+              ) : (
+                "—"
+              )}
+            </div>
           </div>
         </div>
 
         <div
-          className={`rounded-xl border border-t-4 p-3.5 ${
+          className={`overflow-hidden rounded-xl border ${
             remaining < 0
-              ? "border-red-200 border-t-red-600 bg-red-50/40"
-              : "border-emerald-200 border-t-emerald-600 bg-emerald-50/40"
+              ? "border-red-200 bg-red-50/40"
+              : "border-emerald-200 bg-emerald-50/40"
           }`}
         >
           <div
-            className={`text-[11px] font-semibold ${
-              remaining < 0 ? "text-red-700" : "text-emerald-700"
+            className={`h-1 w-full ${
+              remaining < 0 ? "bg-red-600" : "bg-emerald-600"
             }`}
-          >
-            Money Left
-          </div>
-          <div
-            className={`mt-1 font-mono text-base font-bold ${
-              remaining < 0 ? "text-red-600" : "text-emerald-700"
-            }`}
-          >
-            {latestPlan ? (
-              <AnimatedCounter value={remaining} currency={currency} />
-            ) : (
-              "—"
-            )}
+          />
+          <div className="p-3.5">
+            <div
+              className={`text-[11px] font-semibold ${
+                remaining < 0 ? "text-red-700" : "text-emerald-700"
+              }`}
+            >
+              Money Left
+            </div>
+            <div
+              className={`mt-1 font-mono text-base font-bold ${
+                remaining < 0 ? "text-red-600" : "text-emerald-700"
+              }`}
+            >
+              {latestPlan ? (
+                <AnimatedCounter value={remaining} currency={currency} />
+              ) : (
+                "—"
+              )}
+            </div>
           </div>
         </div>
 
-        <div className="rounded-xl border border-amber-200 border-t-4 border-t-amber-500 bg-amber-50/40 p-3.5">
-          <div className="text-[11px] font-semibold text-amber-800">
-            {savedVsV1 > 0 ? "Saved vs v1" : "Drafts"}
-          </div>
-          <div className="mt-1 font-mono text-base font-bold text-amber-900">
-            {savedVsV1 > 0 ? (
-              <>
-                +<AnimatedCounter value={savedVsV1} currency={currency} />
-              </>
-            ) : (
-              `v${Math.max(1, plans.length)}`
-            )}
+        <div className="overflow-hidden rounded-xl border border-amber-200 bg-amber-50/40">
+          <div className="h-1 w-full bg-amber-500" />
+          <div className="p-3.5">
+            <div className="text-[11px] font-semibold text-amber-800">
+              {savedVsV1 > 0 ? "Saved vs v1" : "Drafts"}
+            </div>
+            <div className="mt-1 font-mono text-base font-bold text-amber-900">
+              {savedVsV1 > 0 ? (
+                <>
+                  +<AnimatedCounter value={savedVsV1} currency={currency} />
+                </>
+              ) : (
+                `v${Math.max(1, plans.length)}`
+              )}
+            </div>
           </div>
         </div>
       </div>
@@ -407,6 +437,12 @@ export function AgentPipelinePanel({
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <span
+                    className={`inline-block h-2 w-2 rounded-full ${agentDotClass(
+                      entry.agent,
+                      entry.flagged
+                    )}`}
+                  />
                   <span className="font-semibold text-[#0F1E3D]">
                     {entry.agent}
                   </span>

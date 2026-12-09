@@ -17,33 +17,37 @@ interface VendorReviewPanelProps {
   isBusy: boolean;
 }
 
-const CATEGORY_STRIPES = [
+const CATEGORY_THEMES = [
   {
-    border: "border-l-amber-500",
-    bg: "bg-amber-50/35",
+    dot: "bg-amber-500",
+    card: "border-amber-200/80 bg-amber-50/35",
     pill: "bg-amber-100/80 text-amber-900",
   },
   {
-    border: "border-l-[#1E4EEB]",
-    bg: "bg-blue-50/35",
+    dot: "bg-[#1E4EEB]",
+    card: "border-blue-200/80 bg-blue-50/35",
     pill: "bg-blue-100/80 text-[#1E4EEB]",
   },
   {
-    border: "border-l-teal-600",
-    bg: "bg-teal-50/35",
+    dot: "bg-teal-600",
+    card: "border-teal-200/80 bg-teal-50/35",
     pill: "bg-teal-100/80 text-teal-800",
   },
   {
-    border: "border-l-indigo-500",
-    bg: "bg-indigo-50/35",
+    dot: "bg-indigo-500",
+    card: "border-indigo-200/80 bg-indigo-50/35",
     pill: "bg-indigo-100/80 text-indigo-800",
   },
   {
-    border: "border-l-emerald-600",
-    bg: "bg-emerald-50/35",
+    dot: "bg-emerald-600",
+    card: "border-emerald-200/80 bg-emerald-50/35",
     pill: "bg-emerald-100/80 text-emerald-800",
   },
 ];
+
+function needsEstimateFallback(priceRange: string): boolean {
+  return /price not found|confirm with the vendor/i.test(priceRange);
+}
 
 export function VendorReviewPanel({
   results,
@@ -83,20 +87,58 @@ export function VendorReviewPanel({
 
   const allConfirmed = results.every((r) => Boolean(confirmedMap[r.itemId]));
 
-  const withEstimateOverride = (cat: VendorCategoryResult): VendorCategoryResult => {
+  const enrichEstimateResult = (
+    cat: VendorCategoryResult,
+    chosen?: VendorSuggestion
+  ): VendorCategoryResult => {
     const est = estimateOverrides[cat.itemId];
-    return est !== undefined ? { ...cat, estimatedAverage: est } : cat;
+    const estLabel =
+      est !== undefined ? `${formatMoney(est, currency)} (estimated avg)` : null;
+
+    if (chosen) {
+      const displayPrice =
+        needsEstimateFallback(chosen.priceRange) && estLabel
+          ? estLabel
+          : chosen.priceRange;
+      return {
+        ...cat,
+        estimatedAverage: est,
+        mode: "web-search",
+        suggestions: [
+          {
+            ...chosen,
+            priceRange: displayPrice,
+            isEstimate: chosen.isEstimate || needsEstimateFallback(chosen.priceRange),
+          },
+        ],
+      };
+    }
+
+    return {
+      ...cat,
+      estimatedAverage: est,
+      mode: "web-search",
+      suggestions:
+        estLabel !== null
+          ? [
+              {
+                vendorName: `Estimated ${cat.itemName} (${location})`,
+                sourceUrl: "",
+                sourceTitle: "City market average estimate (editable)",
+                priceRange: estLabel,
+                isEstimate: true,
+                isUserProvided: false,
+              },
+            ]
+          : [],
+    };
   };
 
   const selectSuggestionAndMaybeProceed = (
     cat: VendorCategoryResult,
     chosen: VendorSuggestion
   ) => {
-    const updated: VendorCategoryResult = {
-      ...withEstimateOverride(cat),
-      mode: "web-search",
-      suggestions: [chosen],
-    };
+    const updated = enrichEstimateResult(cat, chosen);
     const nextMap = { ...confirmedMap, [cat.itemId]: updated };
     setConfirmedMap(nextMap);
 
@@ -106,7 +148,7 @@ export function VendorReviewPanel({
   };
 
   const confirmEstimateAndMaybeProceed = (cat: VendorCategoryResult) => {
-    const updated = withEstimateOverride(cat);
+    const updated = enrichEstimateResult(cat);
     const nextMap = { ...confirmedMap, [cat.itemId]: updated };
     setConfirmedMap(nextMap);
 
@@ -121,21 +163,26 @@ export function VendorReviewPanel({
     if (!cleanName) return;
 
     const priceNum = Number(draft.price) || 0;
+    const est = estimateOverrides[cat.itemId];
+    const resolvedPrice =
+      priceNum > 0
+        ? `${formatMoney(priceNum, currency)} (your entry)`
+        : est !== undefined
+          ? `${formatMoney(est, currency)} (estimated avg)`
+          : "price not found, please confirm with the vendor";
+
     const updated: VendorCategoryResult = {
       itemId: cat.itemId,
       itemName: cat.itemName,
       category: cat.category,
       mode: "user-vendor",
-      estimatedAverage: priceNum > 0 ? priceNum : estimateOverrides[cat.itemId],
+      estimatedAverage: priceNum > 0 ? priceNum : est,
       suggestions: [
         {
           vendorName: cleanName,
           sourceUrl: "",
           sourceTitle: "Specified by organizer",
-          priceRange:
-            priceNum > 0
-              ? `${formatMoney(priceNum, currency)} (your entry)`
-              : "price not found, please confirm with the vendor",
+          priceRange: resolvedPrice,
           isEstimate: priceNum <= 0,
           isUserProvided: true,
         },
@@ -152,7 +199,7 @@ export function VendorReviewPanel({
 
   const proceedWithRemainingDefaults = () => {
     const finalized = results.map(
-      (cat) => confirmedMap[cat.itemId] ?? withEstimateOverride(cat)
+      (cat) => confirmedMap[cat.itemId] ?? enrichEstimateResult(cat, cat.suggestions[0])
     );
     onConfirmAll(finalized);
   };
@@ -164,8 +211,8 @@ export function VendorReviewPanel({
           Vendor options near {location}
         </h2>
         <p className="mt-0.5 text-xs text-slate-500">
-          Review the options found below. Click Continue under the one you want,
-          adjust an estimate, or enter your own vendor.
+          Review the options found below. Click Continue under the one you want
+          to use, adjust the city estimate, or enter your own vendor.
         </p>
       </div>
 
@@ -173,21 +220,24 @@ export function VendorReviewPanel({
         {results.map((cat, catIdx) => {
           const confirmed = confirmedMap[cat.itemId];
           const draft = customDrafts[cat.itemId] || { name: "", price: "" };
-          const stripe = CATEGORY_STRIPES[catIdx % CATEGORY_STRIPES.length];
+          const theme = CATEGORY_THEMES[catIdx % CATEGORY_THEMES.length];
           const estVal = estimateOverrides[cat.itemId];
 
           return (
             <div
               key={cat.itemId}
-              className={`rounded-xl border border-slate-200 border-l-4 ${stripe.border} ${stripe.bg} p-4`}
+              className={`rounded-xl border ${theme.card} p-4`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`inline-block h-2.5 w-2.5 rounded-full ${theme.dot}`}
+                  />
                   <span className="text-sm font-semibold text-[#0F1E3D]">
                     {cat.itemName}
                   </span>
                   <span
-                    className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${stripe.pill}`}
+                    className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${theme.pill}`}
                   >
                     {cat.category}
                   </span>
@@ -195,11 +245,13 @@ export function VendorReviewPanel({
 
                 {confirmed ? (
                   <span className="rounded-md bg-emerald-100/80 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
-                    Selected:{" "}
-                    {confirmed.suggestions[0]?.vendorName || "Estimated baseline"}
+                    Selected: {confirmed.suggestions[0]?.vendorName || "Confirmed"}
+                    {confirmed.suggestions[0]?.priceRange
+                      ? ` · ${confirmed.suggestions[0].priceRange}`
+                      : ""}
                   </span>
                 ) : (
-                  <span className="rounded-md bg-white px-2.5 py-0.5 text-xs font-medium text-slate-600 border border-slate-200">
+                  <span className="rounded-md border border-slate-200 bg-white px-2.5 py-0.5 text-xs font-medium text-slate-600">
                     Choose an option
                   </span>
                 )}
@@ -219,12 +271,19 @@ export function VendorReviewPanel({
               ) : (
                 <>
                   {cat.suggestions.length === 0 ? (
-                    <div className="mt-2.5 rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-600">
-                      <p>{cat.searchNote}</p>
+                    <div className="mt-2.5 rounded-lg border border-slate-200 bg-white p-3.5 text-xs text-slate-600">
+                      <p className="font-medium text-[#0F1E3D]">
+                        Not able to find verified listings for {cat.itemName} near{" "}
+                        {location}.
+                      </p>
+                      <p className="mt-1 text-slate-500">
+                        Using a realistic average estimate for {location} that
+                        you can edit anytime:
+                      </p>
                       {estVal !== undefined && (
                         <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                          <label className="text-[11px] font-medium text-slate-600">
-                            Editable estimate ({currency}):
+                          <label className="text-[11px] font-medium text-slate-700">
+                            Estimated average ({currency}):
                           </label>
                           <input
                             type="number"
@@ -236,14 +295,15 @@ export function VendorReviewPanel({
                                 [cat.itemId]: Math.max(0, Number(e.target.value)),
                               }))
                             }
-                            className="w-28 rounded-lg border border-slate-300 px-2 py-1 font-mono text-xs text-[#0F1E3D] focus:border-[#1E4EEB] focus:outline-none"
+                            className="w-28 rounded-lg border border-slate-300 px-2.5 py-1 font-mono text-xs text-[#0F1E3D] focus:border-[#1E4EEB] focus:outline-none"
                           />
                           <button
                             type="button"
+                            disabled={isBusy}
                             onClick={() => confirmEstimateAndMaybeProceed(cat)}
-                            className="rounded-lg bg-[#1E4EEB] px-3 py-1 text-xs font-medium text-white hover:bg-[#173DC2]"
+                            className="rounded-lg bg-[#1E4EEB] px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-[#173DC2]"
                           >
-                            Continue
+                            Continue with {formatMoney(estVal, currency)} estimate
                           </button>
                         </div>
                       )}
@@ -255,6 +315,7 @@ export function VendorReviewPanel({
                           confirmed?.suggestions[0]?.vendorName ===
                             s.vendorName &&
                           confirmed?.suggestions[0]?.sourceUrl === s.sourceUrl;
+                        const missingPrice = needsEstimateFallback(s.priceRange);
                         return (
                           <div
                             key={idx}
@@ -269,8 +330,10 @@ export function VendorReviewPanel({
                                 {s.vendorName}
                               </span>
                               <span className="font-mono text-xs font-medium text-[#0F1E3D]">
-                                {s.priceRange}
-                                {s.isEstimate && (
+                                {missingPrice && estVal !== undefined
+                                  ? `Est. avg: ${formatMoney(estVal, currency)}`
+                                  : s.priceRange}
+                                {(s.isEstimate || missingPrice) && (
                                   <span className="ml-1.5 rounded bg-amber-50 px-1.5 py-0.5 font-sans text-[10px] font-medium text-amber-800">
                                     estimate
                                   </span>

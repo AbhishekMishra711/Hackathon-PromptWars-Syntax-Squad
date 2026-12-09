@@ -105,3 +105,12 @@ Final UX, visual polish, and performance upgrades:
 - Upgrade vendor search with cloud-reliable multi-source search (Tavily, DuckDuckGo, Bing, and OpenStreetMap local listings) and scale fallback estimates realistically to the event budget.
 - Show the fluid animated Thinking border card on every processing step, prefetch vendor searches in the background during Step 2, and add ChatGPT/Claude-style smart auto-scroll in View Run that yields immediately when the user scrolls manually.
 ```
+
+
+## Prompt 18
+```text
+Fix search quality, border rendering, and documentation:
+- Embed screenshots from screenshots/ into README.md.
+- Filter out irrelevant search hits (like Google Photos or login pages), clearly state when verified local vendors are not found, and always show and pass realistic city-scaled average estimates when clicking Continue.
+- Fix tapered border glitches caused by thick one-sided borders on rounded cards by switching to clean uniform borders and top accent strips/dots.
+```

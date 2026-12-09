@@ -16,12 +16,12 @@ interface VendorIntakePanelProps {
   errorMsg: string | null;
 }
 
-const ACCENT_BORDERS = [
-  "border-l-[#1E4EEB]",
-  "border-l-amber-500",
-  "border-l-teal-600",
-  "border-l-indigo-500",
-  "border-l-emerald-600",
+const ACCENT_DOTS = [
+  "bg-[#1E4EEB]",
+  "bg-amber-500",
+  "bg-teal-600",
+  "bg-indigo-500",
+  "bg-emerald-600",
 ];
 
 export function VendorIntakePanel({
@@ -74,14 +74,17 @@ export function VendorIntakePanel({
         {items.map((item, idx) => (
           <div
             key={item.id}
-            className={`rounded-xl border border-slate-200 border-l-4 ${ACCENT_BORDERS[idx % ACCENT_BORDERS.length]} bg-slate-50/60 p-3.5 text-xs transition hover:bg-white`}
+            className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 text-xs transition hover:bg-white"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
+              <div className="flex items-center gap-2">
+                <span
+                  className={`inline-block h-2 w-2 rounded-full ${ACCENT_DOTS[idx % ACCENT_DOTS.length]}`}
+                />
                 <span className="text-sm font-medium text-[#0F1E3D]">
                   {item.itemName}
                 </span>
-                <span className="ml-2 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-600">
+                <span className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-600">
                   {item.category}
                 </span>
               </div>

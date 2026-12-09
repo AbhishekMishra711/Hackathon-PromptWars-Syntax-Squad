@@ -21,6 +21,18 @@ Built for **PromptWars x Syntax Squad** (*Problem Statement: The Agent Trio*). G
 
 ---
 
+## Screenshots
+
+| Landing Workspace | Event Brief |
+| :---: | :---: |
+| ![Eventwise Landing](screenshots/image.png) | ![Eventwise Event Brief](screenshots/image%20copy.png) |
+
+| Overview & Revisions | Agent Run & Reasoning |
+| :---: | :---: |
+| ![Eventwise Overview](screenshots/image%20copy%203.png) | ![Eventwise Agent Run](screenshots/image%20copy%204.png) |
+
+---
+
 ## Agent Flow
 
 ```mermaid

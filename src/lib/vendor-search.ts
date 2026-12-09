@@ -13,6 +13,72 @@ interface RawSearchHit {
   snippet: string;
 }
 
+const BLOCKED_DOMAINS = [
+  "photos.google.com",
+  "accounts.google.com",
+  "support.google.com",
+  "play.google.com",
+  "apps.apple.com",
+  "facebook.com",
+  "instagram.com",
+  "twitter.com",
+  "x.com",
+  "linkedin.com",
+  "pinterest.",
+  "youtube.com",
+  "wikipedia.org",
+  "quora.com",
+  "reddit.com",
+  "github.com",
+  "amazon.",
+  "flipkart.",
+];
+
+const BLOCKED_URL_FRAGMENTS = [
+  "/login",
+  "/signin",
+  "/sign-in",
+  "/signup",
+  "/register",
+  "/auth",
+  "accounts/login",
+];
+
+const BLOCKED_TITLE_RE =
+  /\b(sign\s*in|log\s*in|login|google\s*photos|create\s*account|forgot\s*password|wikipedia)\b/i;
+
+export function isRelevantVendorHit(hit: RawSearchHit): boolean {
+  if (!isSafeHttpUrl(hit.url) || !hit.title.trim()) return false;
+  const lowerUrl = hit.url.toLowerCase();
+  if (BLOCKED_DOMAINS.some((d) => lowerUrl.includes(d))) return false;
+  if (BLOCKED_URL_FRAGMENTS.some((f) => lowerUrl.includes(f))) return false;
+  if (BLOCKED_TITLE_RE.test(hit.title)) return false;
+  return true;
+}
+
+function buildVendorQuery(itemName: string, location: string): string {
+  const lower = itemName.toLowerCase();
+  if (/cater|food|snack|meal|lunch|dinner|beverage/.test(lower)) {
+    return `event caterers in ${location} price per plate`;
+  }
+  if (/photo|video|media|camera/.test(lower)) {
+    return `event photographer videographer in ${location} packages price`;
+  }
+  if (/decor|stage|flower|atmosphere|theme/.test(lower)) {
+    return `event decorators stage decoration in ${location} cost`;
+  }
+  if (/sound|av|audio|mic|projector|livestream|lighting/.test(lower)) {
+    return `sound system AV equipment rental for events in ${location} price`;
+  }
+  if (/venue|hall|auditorium|banquet/.test(lower)) {
+    return `banquet hall event venue booking in ${location} price`;
+  }
+  if (/chair|table|furniture|tent|canopy|seating/.test(lower)) {
+    return `event chairs tables tent rental in ${location} price`;
+  }
+  return `${itemName} event vendor services in ${location} price`;
+}
+
 function decodeHtml(str: string): string {
   return str
     .replace(/&amp;/g, "&")
@@ -68,7 +134,7 @@ async function searchWithTavily(query: string): Promise<RawSearchHit[]> {
     body: JSON.stringify({
       api_key: apiKey,
       query,
-      max_results: 6,
+      max_results: 8,
       search_depth: "basic",
     }),
   });
@@ -77,12 +143,13 @@ async function searchWithTavily(query: string): Promise<RawSearchHit[]> {
     results?: Array<{ title?: string; url?: string; content?: string }>;
   };
   return (data.results || [])
-    .filter((r) => r.url && r.title && isSafeHttpUrl(String(r.url)))
     .map((r) => ({
-      title: String(r.title).trim(),
-      url: String(r.url).trim(),
+      title: String(r.title || "").trim(),
+      url: String(r.url || "").trim(),
       snippet: String(r.content || "").trim(),
-    }));
+    }))
+    .filter(isRelevantVendorHit)
+    .slice(0, 6);
 }
 
 async function searchWithDuckDuckGo(query: string): Promise<RawSearchHit[]> {
@@ -112,12 +179,15 @@ async function searchWithDuckDuckGo(query: string): Promise<RawSearchHit[]> {
   ];
 
   const hits: RawSearchHit[] = [];
-  for (let i = 0; i < Math.min(linkMatches.length, 6); i++) {
-    const url = extractDuckDuckGoUrl(linkMatches[i][1]);
-    const title = decodeHtml(linkMatches[i][2]);
-    const snippet = snippetMatches[i] ? decodeHtml(snippetMatches[i][1]) : "";
-    if (isSafeHttpUrl(url) && title) {
-      hits.push({ title, url, snippet });
+  for (let i = 0; i < Math.min(linkMatches.length, 10); i++) {
+    const candidate: RawSearchHit = {
+      url: extractDuckDuckGoUrl(linkMatches[i][1]),
+      title: decodeHtml(linkMatches[i][2]),
+      snippet: snippetMatches[i] ? decodeHtml(snippetMatches[i][1]) : "",
+    };
+    if (isRelevantVendorHit(candidate)) {
+      hits.push(candidate);
+      if (hits.length >= 6) break;
     }
   }
   return hits;
@@ -144,12 +214,15 @@ async function searchWithBing(query: string): Promise<RawSearchHit[]> {
   ];
 
   const hits: RawSearchHit[] = [];
-  for (const m of algos.slice(0, 6)) {
-    const url = extractBingUrl(m[1]);
-    const title = decodeHtml(m[2]);
-    const snippet = decodeHtml(m[3]).slice(0, 240);
-    if (isSafeHttpUrl(url) && title) {
-      hits.push({ title, url, snippet });
+  for (const m of algos.slice(0, 10)) {
+    const candidate: RawSearchHit = {
+      url: extractBingUrl(m[1]),
+      title: decodeHtml(m[2]),
+      snippet: decodeHtml(m[3]).slice(0, 240),
+    };
+    if (isRelevantVendorHit(candidate)) {
+      hits.push(candidate);
+      if (hits.length >= 6) break;
     }
   }
   return hits;
@@ -202,7 +275,8 @@ async function searchWithNominatim(
           ? `Local listing (${r.type || "business"}) in ${area}`
           : String(r.display_name),
       };
-    });
+    })
+    .filter(isRelevantVendorHit);
 }
 
 async function runRealWebSearch(
@@ -212,7 +286,7 @@ async function runRealWebSearch(
   hits: RawSearchHit[];
   provider: string;
 }> {
-  const query = `${itemName} services in ${location} pricing`;
+  const query = buildVendorQuery(itemName, location);
 
   if (process.env.TAVILY_API_KEY?.trim()) {
     try {
@@ -225,7 +299,6 @@ async function runRealWebSearch(
     }
   }
 
-  // Run DuckDuckGo and Bing in parallel so at least one succeeds on cloud IPs
   const [ddgRes, bingRes] = await Promise.allSettled([
     searchWithDuckDuckGo(query),
     searchWithBing(query),
@@ -238,7 +311,6 @@ async function runRealWebSearch(
     return { hits: bingRes.value, provider: "Bing" };
   }
 
-  // OpenStreetMap Nominatim local business fallback (always works from Vercel/AWS)
   try {
     const osmHits = await searchWithNominatim(itemName, location);
     if (osmHits.length > 0) {
@@ -259,11 +331,11 @@ async function estimateAverageCost(params: {
   totalBudget: number;
   currency: CurrencyCode;
 }): Promise<number> {
-  const safeCap = Math.max(1000, Math.round(params.totalBudget * 0.65));
+  const safeCap = Math.max(1000, Math.round(params.totalBudget * 0.55));
   try {
     const { data } = await callGeminiJson<{ estimatedTotal: number }>({
-      systemPrompt: `Return a realistic market average total cost (single integer in ${params.currency}) for this event item scaled sensibly to a total event budget of ${params.currency} ${params.totalBudget} for ${params.guests} guests. Do NOT exceed ${safeCap}. Return ONLY valid JSON: {"estimatedTotal": number}.`,
-      userPrompt: `Item: ${params.itemName} (${params.category}) for ${params.guests} guests in ${params.location}. Total event budget: ${params.currency} ${params.totalBudget}.`,
+      systemPrompt: `Estimate a realistic city average cost (single integer in ${params.currency}) for this specific event resource in ${params.location} for ${params.guests} guests, keeping it practical for a total event budget of ${params.currency} ${params.totalBudget}. Do NOT exceed ${safeCap}. Return ONLY valid JSON: {"estimatedTotal": number}.`,
+      userPrompt: `Resource: ${params.itemName} (${params.category}) | City: ${params.location} | Guests: ${params.guests} | Total Budget: ${params.currency} ${params.totalBudget}.`,
       temperature: 0.2,
     });
     const num = Math.round(Number(data.estimatedTotal) || 0);
@@ -273,7 +345,7 @@ async function estimateAverageCost(params: {
   } catch {
     // Fallback proportional calculation
   }
-  return Math.max(1000, Math.round(params.totalBudget * 0.18));
+  return Math.max(1000, Math.round(params.totalBudget * 0.15));
 }
 
 export async function resolveVendorsForItems(params: {
@@ -334,16 +406,16 @@ export async function resolveVendorsForItems(params: {
         mode: "web-search",
         estimatedAverage: avg,
         suggestions: [],
-        searchNote: `No listings returned near ${params.location}. Editable average estimate: ${symbol}${avg.toLocaleString("en-IN")}.`,
+        searchNote: `Could not find verified ${item.itemName} listings near ${params.location}. Average estimate for ${params.location}: ${symbol}${avg.toLocaleString("en-IN")}.`,
       };
     }
 
-    const systemPrompt = `You extract real vendor options from search results ONLY.
+    const systemPrompt = `You extract ONLY genuine local event vendor options from search results.
 STRICT RULES:
-1. Pick 2 or 3 options ONLY from SEARCH_RESULTS. NEVER invent a vendor name or URL.
+1. Pick 2 or 3 options ONLY from SEARCH_RESULTS that are genuinely relevant to "${item.itemName}" (${item.category}) for events. Reject and ignore any login pages, generic apps (like Google Photos), social feeds, or off-topic pages. If NONE of the search results are relevant event vendors, return "suggestions": [].
 2. "sourceUrl" MUST match one of the exact "url" strings in SEARCH_RESULTS.
 3. "priceRange": Extract a tight realistic price range ONLY if a price/rate appears in that result's title or snippet. If NO price appears in that snippet, write: "price not found, please confirm with the vendor".
-4. Also provide "estimatedAverage" (single integer in ${params.currency}) scaled sensibly to a total event budget of ${params.currency} ${budgetCap} for ${params.guests} guests in ${params.location}.
+4. ALWAYS provide "estimatedAverage" (single positive integer in ${params.currency}) representing a realistic average total cost for ${item.itemName} for ${params.guests} guests in ${params.location} (within a ${params.currency} ${budgetCap} event budget).
 5. Set "isEstimate" to true if the price is unconfirmed or approximate.
 
 Return ONLY valid JSON:
@@ -392,7 +464,11 @@ ${hits
             s &&
             s.vendorName &&
             allowedUrls.has(s.sourceUrl) &&
-            isSafeHttpUrl(s.sourceUrl)
+            isRelevantVendorHit({
+              title: s.vendorName,
+              url: s.sourceUrl,
+              snippet: "",
+            })
         )
         .slice(0, 3)
         .map((s) => ({
@@ -406,30 +482,30 @@ ${hits
           isUserProvided: false,
         }));
 
-      const finalSuggestions: VendorSuggestion[] =
-        cleanSuggestions.length > 0
-          ? cleanSuggestions
-          : hits.slice(0, 2).map((h) => ({
-              vendorName: h.title.split("|")[0].split("-")[0].trim() || h.title,
-              sourceUrl: h.url,
-              sourceTitle: h.title,
-              priceRange: "price not found, please confirm with the vendor",
-              isEstimate: true,
-              isUserProvided: false,
-            }));
-
       const rawAvg = Math.max(0, Math.round(Number(data.estimatedAverage) || 0));
-      const cappedAvg =
-        rawAvg > 0 ? Math.min(rawAvg, Math.round(budgetCap * 0.7)) : undefined;
+      const estimatedAvg =
+        rawAvg > 0
+          ? Math.min(rawAvg, Math.round(budgetCap * 0.6))
+          : await estimateAverageCost({
+              itemName: item.itemName,
+              category: item.category,
+              location: params.location,
+              guests: params.guests,
+              totalBudget: budgetCap,
+              currency: params.currency,
+            });
 
       return {
         itemId: item.id,
         itemName: item.itemName,
         category: item.category,
         mode: "web-search",
-        estimatedAverage: cappedAvg,
-        suggestions: finalSuggestions,
-        searchNote: `Sourced via ${provider} for ${params.location}`,
+        estimatedAverage: estimatedAvg,
+        suggestions: cleanSuggestions,
+        searchNote:
+          cleanSuggestions.length > 0
+            ? `Sourced via ${provider} for ${params.location}`
+            : `Could not find verified ${item.itemName} listings near ${params.location}. Average estimate for ${params.location}: ${symbol}${estimatedAvg.toLocaleString("en-IN")}.`,
       };
     } catch {
       const avg = await estimateAverageCost({
@@ -446,15 +522,8 @@ ${hits
         category: item.category,
         mode: "web-search",
         estimatedAverage: avg,
-        suggestions: hits.slice(0, 2).map((h) => ({
-          vendorName: h.title.split("|")[0].split("-")[0].trim() || h.title,
-          sourceUrl: h.url,
-          sourceTitle: h.title,
-          priceRange: "price not found, please confirm with the vendor",
-          isEstimate: true,
-          isUserProvided: false,
-        })),
-        searchNote: `Sourced via ${provider} for ${params.location}`,
+        suggestions: [],
+        searchNote: `Could not find verified ${item.itemName} listings near ${params.location}. Average estimate for ${params.location}: ${symbol}${avg.toLocaleString("en-IN")}.`,
       };
     }
   };

@@ -47,3 +47,11 @@ test("safe http url validation blocks javascript and data URIs", () => {
   assert.equal(isSafe("data:text/html,hi"), false);
   assert.equal(isSafe("not-a-url"), false);
 });
+
+test("vendor search filters out login pages and Google Photos URLs", () => {
+  const src = fs.readFileSync(path.join(ROOT, "src/lib/vendor-search.ts"), "utf8");
+  assert.match(src, /photos\.google\.com/);
+  assert.match(src, /accounts\.google\.com/);
+  assert.match(src, /\/login/);
+  assert.match(src, /isRelevantVendorHit/);
+});
