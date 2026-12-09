@@ -558,8 +558,8 @@ export default function HomePage() {
       <main className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col overflow-y-auto px-5 py-3.5 sm:py-4">
         {stage === "landing" && (
           <div className="flex min-h-full flex-col justify-between gap-4">
-            {/* Hero Section sized to fit cleanly above the fold */}
-            <section className="grid flex-1 grid-cols-1 items-center gap-6 rounded-2xl border border-slate-200 bg-white px-6 py-5 sm:px-9 sm:py-6 lg:grid-cols-[1.08fr_0.92fr]">
+            {/* Hero Section sized cleanly with 50/50 split */}
+            <section className="grid flex-1 grid-cols-1 items-center gap-6 rounded-2xl border border-slate-200 bg-white px-6 py-5 sm:px-9 sm:py-6 lg:grid-cols-2">
               <div className="space-y-4">
                 <span className="inline-block rounded-lg bg-blue-50 px-3 py-1 text-xs font-semibold text-[#1E4EEB]">
                   Event Planning Workspace
