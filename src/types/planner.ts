@@ -79,6 +79,9 @@ export type AgentName = "Mastermind" | "Workhorse" | "Devil's Advocate" | "Syste
 export interface AgentLogEntry {
   id: string;
   agent: AgentName;
+  role: string;
+  timestamp: string;
   message: string;
   round?: number;
+  flagged?: boolean;
 }

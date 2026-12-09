@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { AgentPipelinePanel, type AgentStageState } from "@/components/AgentPipelinePanel";
+import { AgentPipelinePanel } from "@/components/AgentPipelinePanel";
 import { PlanResultsPanel } from "@/components/PlanResultsPanel";
 import type {
   AgentLogEntry,
+  AgentName,
   AuditIssue,
   CurrencyCode,
   DevilsAdvocateOutput,
@@ -26,9 +27,9 @@ const PRESETS: Array<{ label: string; data: EventInput }> = [
     },
   },
   {
-    label: "AI Workshop",
+    label: "Workshop",
     data: {
-      eventType: "AI Agents Workshop",
+      eventType: "Hands-On Workshop",
       date: "2026-12-20",
       budget: 25000,
       guests: 60,
@@ -37,7 +38,7 @@ const PRESETS: Array<{ label: string; data: EventInput }> = [
     },
   },
   {
-    label: "Birthday Party",
+    label: "Birthday",
     data: {
       eventType: "Birthday Party",
       date: "2026-12-28",
@@ -49,33 +50,38 @@ const PRESETS: Array<{ label: string; data: EventInput }> = [
   },
 ];
 
+function nowMonoTime() {
+  return new Date().toLocaleTimeString("en-GB", {
+    hour12: false,
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+}
+
 export default function HomePage() {
   const [input, setInput] = useState<EventInput>(PRESETS[0].data);
   const [isRunning, setIsRunning] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const [stages, setStages] = useState<{
-    mastermind: AgentStageState;
-    workhorse: AgentStageState;
-    devilsAdvocate: AgentStageState;
-  }>({
-    mastermind: "idle",
-    workhorse: "idle",
-    devilsAdvocate: "idle",
-  });
+  const [activeAgent, setActiveAgent] = useState<{
+    name: AgentName;
+    role: string;
+    message: string;
+  } | null>(null);
 
   const [logs, setLogs] = useState<AgentLogEntry[]>([]);
-  const [mastermind, setMastermind] = useState<MastermindOutput | null>(null);
   const [plans, setPlans] = useState<EventPlan[]>([]);
   const [critiques, setCritiques] = useState<DevilsAdvocateOutput[]>([]);
   const [selectedVersionIndex, setSelectedVersionIndex] = useState(0);
 
-  const pushLog = (entry: Omit<AgentLogEntry, "id">) => {
+  const pushLog = (entry: Omit<AgentLogEntry, "id" | "timestamp">) => {
     setLogs((prev) => [
       ...prev,
       {
         ...entry,
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        timestamp: nowMonoTime(),
       },
     ]);
   };
@@ -93,8 +99,6 @@ export default function HomePage() {
     return data as T;
   }
 
-  // On Vercel, /api/py_validate hits api/py_validate.py directly.
-  // Locally in next dev, /api/py_validate is 404 so devils-advocate executes python/validate_plan.py on the server.
   async function runOptionalVercelPythonCheck(
     eventInput: EventInput,
     plan: EventPlan
@@ -118,43 +122,33 @@ export default function HomePage() {
     setErrorMsg(null);
     setIsRunning(true);
     setLogs([]);
-    setMastermind(null);
     setPlans([]);
     setCritiques([]);
     setSelectedVersionIndex(0);
 
     try {
       // 1. Mastermind
-      setStages({
-        mastermind: "active",
-        workhorse: "idle",
-        devilsAdvocate: "idle",
-      });
-      pushLog({
-        agent: "Mastermind",
-        message: "Breaking event into tasks for Workhorse.",
+      setActiveAgent({
+        name: "Mastermind",
+        role: "Planner",
+        message: "Mastermind is breaking the event into tasks...",
       });
 
       const mmRes = await postJson<{ output: MastermindOutput }>(
         "/api/agents/mastermind",
         { input }
       );
-      setMastermind(mmRes.output);
       pushLog({
         agent: "Mastermind",
+        role: "Planner",
         message: mmRes.output.summary,
       });
 
       // 2. Workhorse v1
-      setStages({
-        mastermind: "done",
-        workhorse: "active",
-        devilsAdvocate: "idle",
-      });
-      pushLog({
-        agent: "Workhorse",
-        round: 1,
-        message: "Creating initial schedule, budget split, and checklist.",
+      setActiveAgent({
+        name: "Workhorse",
+        role: "Builder",
+        message: "Workhorse is drafting the schedule, budget, and checklist...",
       });
 
       const wh1Res = await postJson<{ output: EventPlan }>(
@@ -166,20 +160,16 @@ export default function HomePage() {
       setSelectedVersionIndex(0);
       pushLog({
         agent: "Workhorse",
+        role: "Builder",
         round: 1,
         message: currentPlan.summary,
       });
 
-      // 3. Devil's Advocate Round 1
-      setStages({
-        mastermind: "done",
-        workhorse: "done",
-        devilsAdvocate: "active",
-      });
-      pushLog({
-        agent: "Devil's Advocate",
-        round: 1,
-        message: "Verifying budget sum, schedule overlaps, and logistics.",
+      // 3. Devil's Advocate Round 1 (max 2 rounds)
+      setActiveAgent({
+        name: "Devil's Advocate",
+        role: "Reviewer",
+        message: "Devil's Advocate is checking budget math and schedule overlaps...",
       });
 
       const pyIssues1 = await runOptionalVercelPythonCheck(input, currentPlan);
@@ -197,22 +187,19 @@ export default function HomePage() {
       setCritiques([firstCritique]);
 
       if (firstCritique.sendBackToWorkhorse) {
-        setStages({
-          mastermind: "done",
-          workhorse: "active",
-          devilsAdvocate: "sent_back",
-        });
         pushLog({
           agent: "Devil's Advocate",
+          role: "Reviewer",
           round: 1,
-          message: `Found ${firstCritique.issues.length} issue(s); sent back to Workhorse.`,
+          flagged: true,
+          message: `Flagged ${firstCritique.issues.length} issue(s) and sent the draft back to Workhorse.`,
         });
 
         // 4. Workhorse v2
-        pushLog({
-          agent: "Workhorse",
-          round: 2,
-          message: "Fixing flagged issues in the plan.",
+        setActiveAgent({
+          name: "Workhorse",
+          role: "Builder",
+          message: "Workhorse is revising the plan to fix the flagged issues...",
         });
 
         const wh2Res = await postJson<{ output: EventPlan }>(
@@ -233,16 +220,18 @@ export default function HomePage() {
         setSelectedVersionIndex(1);
         pushLog({
           agent: "Workhorse",
+          role: "Builder",
           round: 2,
           message: currentPlan.summary,
         });
 
         // 5. Devil's Advocate Round 2
-        setStages({
-          mastermind: "done",
-          workhorse: "done",
-          devilsAdvocate: "active",
+        setActiveAgent({
+          name: "Devil's Advocate",
+          role: "Reviewer",
+          message: "Devil's Advocate is verifying the revised run-sheet...",
         });
+
         const pyIssues2 = await runOptionalVercelPythonCheck(input, currentPlan);
         const da2Res = await postJson<{ output: DevilsAdvocateOutput }>(
           "/api/agents/devils-advocate",
@@ -256,24 +245,17 @@ export default function HomePage() {
 
         const secondCritique = da2Res.output;
         setCritiques((prev) => [...prev, secondCritique]);
-        setStages({
-          mastermind: "done",
-          workhorse: "done",
-          devilsAdvocate: secondCritique.approved ? "approved" : "sent_back",
-        });
         pushLog({
           agent: "Devil's Advocate",
+          role: "Reviewer",
           round: 2,
+          flagged: !secondCritique.approved,
           message: secondCritique.revisionBrief,
         });
       } else {
-        setStages({
-          mastermind: "done",
-          workhorse: "done",
-          devilsAdvocate: "approved",
-        });
         pushLog({
           agent: "Devil's Advocate",
+          role: "Reviewer",
           round: 1,
           message: firstCritique.revisionBrief,
         });
@@ -283,9 +265,12 @@ export default function HomePage() {
       setErrorMsg(msg);
       pushLog({
         agent: "System",
+        role: "Run-Sheet",
+        flagged: true,
         message: msg,
       });
     } finally {
+      setActiveAgent(null);
       setIsRunning(false);
     }
   };
@@ -308,45 +293,51 @@ export default function HomePage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-neutral-900">
-      <header className="border-b border-neutral-200 bg-white">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
+    <div className="min-h-screen bg-[#F6F3EC] text-[#1A1A1A]">
+      {/* Clipboard Sheet Header */}
+      <header className="border-b border-[#D8D1C3]">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-baseline justify-between gap-2 px-5 py-5 sm:px-8">
           <div>
-            <h1 className="text-lg font-semibold text-neutral-900">
-              AI Event Planner
+            <h1 className="font-serif text-2xl font-medium tracking-tight text-[#1A1A1A]">
+              Event Run-Sheet
             </h1>
-            <p className="text-xs text-neutral-500">
-              Mastermind, Workhorse, and Devil&apos;s Advocate
+            <p className="mt-0.5 text-sm text-[#5C574F]">
+              Schedule, budget split, and checklist prepared by Mastermind,
+              Workhorse, and Devil&apos;s Advocate.
             </p>
+          </div>
+          <div className="font-mono text-xs text-[#5C574F]">
+            {input.date} · {input.guests} guests
           </div>
         </div>
       </header>
 
-      <main className="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[320px_1fr]">
-        {/* Left: Input Form */}
+      {/* Asymmetric Left-Aligned Two-Column Layout */}
+      <main className="mx-auto grid max-w-6xl grid-cols-1 gap-8 px-5 py-8 sm:px-8 lg:grid-cols-[340px_1fr]">
+        {/* Left: Event Form */}
         <aside>
-          <div className="rounded-lg border border-neutral-200 bg-white p-4">
-            <h2 className="text-sm font-semibold text-neutral-900">
-              Event Details
+          <div className="rounded-[6px] border border-[#D8D1C3] bg-[#FBF9F4] p-5">
+            <h2 className="font-serif text-lg font-medium text-[#1A1A1A]">
+              Event Brief
             </h2>
 
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
+            <div className="mt-3 flex flex-wrap gap-1.5">
               {PRESETS.map((preset) => (
                 <button
                   key={preset.label}
                   type="button"
                   disabled={isRunning}
                   onClick={() => setInput(preset.data)}
-                  className="rounded border border-neutral-200 bg-neutral-50 px-2.5 py-1 text-xs text-neutral-700 hover:border-neutral-300 disabled:opacity-50"
+                  className="rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] px-2.5 py-1 text-xs text-[#1A1A1A] hover:border-[#1A1A1A] disabled:opacity-50"
                 >
                   {preset.label}
                 </button>
               ))}
             </div>
 
-            <form onSubmit={handleGenerate} className="mt-4 space-y-3">
+            <form onSubmit={handleGenerate} className="mt-5 space-y-4">
               <div>
-                <label className="mb-1 block text-xs font-medium text-neutral-700">
+                <label className="mb-1 block text-xs font-medium text-[#5C574F]">
                   Event Type
                 </label>
                 <input
@@ -356,12 +347,12 @@ export default function HomePage() {
                   onChange={(e) =>
                     setInput({ ...input, eventType: e.target.value })
                   }
-                  className="w-full rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-900 outline-none focus:border-blue-600"
+                  className="w-full rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] px-3 py-2 text-sm text-[#1A1A1A] outline-none focus:border-[#1A1A1A]"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-neutral-700">
+                <label className="mb-1 block text-xs font-medium text-[#5C574F]">
                   Date
                 </label>
                 <input
@@ -369,13 +360,13 @@ export default function HomePage() {
                   required
                   value={input.date}
                   onChange={(e) => setInput({ ...input, date: e.target.value })}
-                  className="w-full rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-900 outline-none focus:border-blue-600"
+                  className="w-full rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] px-3 py-2 font-mono text-sm text-[#1A1A1A] outline-none focus:border-[#1A1A1A]"
                 />
               </div>
 
-              <div className="grid grid-cols-[1fr_88px] gap-2">
+              <div className="grid grid-cols-[1fr_84px] gap-2.5">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-neutral-700">
+                  <label className="mb-1 block text-xs font-medium text-[#5C574F]">
                     Budget
                   </label>
                   <input
@@ -389,11 +380,11 @@ export default function HomePage() {
                         budget: Math.max(0, Number(e.target.value)),
                       })
                     }
-                    className="w-full rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-900 outline-none focus:border-blue-600"
+                    className="w-full rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] px-3 py-2 font-mono text-sm text-[#1A1A1A] outline-none focus:border-[#1A1A1A]"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-neutral-700">
+                  <label className="mb-1 block text-xs font-medium text-[#5C574F]">
                     Currency
                   </label>
                   <select
@@ -404,7 +395,7 @@ export default function HomePage() {
                         currency: e.target.value as CurrencyCode,
                       })
                     }
-                    className="w-full rounded-md border border-neutral-300 bg-white px-2 py-1.5 text-sm text-neutral-900 outline-none focus:border-blue-600"
+                    className="w-full rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] px-2 py-2 font-mono text-sm text-[#1A1A1A] outline-none focus:border-[#1A1A1A]"
                   >
                     <option value="INR">INR</option>
                     <option value="USD">USD</option>
@@ -413,7 +404,7 @@ export default function HomePage() {
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-neutral-700">
+                <label className="mb-1 block text-xs font-medium text-[#5C574F]">
                   Number of Guests
                 </label>
                 <input
@@ -427,26 +418,26 @@ export default function HomePage() {
                       guests: Math.max(1, Number(e.target.value)),
                     })
                   }
-                  className="w-full rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-sm text-neutral-900 outline-none focus:border-blue-600"
+                  className="w-full rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] px-3 py-2 font-mono text-sm text-[#1A1A1A] outline-none focus:border-[#1A1A1A]"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-medium text-neutral-700">
-                  Notes (Optional)
+                <label className="mb-1 block text-xs font-medium text-[#5C574F]">
+                  Notes
                 </label>
                 <textarea
-                  rows={2}
+                  rows={3}
                   value={input.notes || ""}
                   onChange={(e) =>
                     setInput({ ...input, notes: e.target.value })
                   }
-                  className="w-full rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-xs text-neutral-900 outline-none focus:border-blue-600"
+                  className="w-full rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] px-3 py-2 text-sm text-[#1A1A1A] outline-none focus:border-[#1A1A1A]"
                 />
               </div>
 
               {errorMsg && (
-                <div className="rounded-md border border-neutral-300 bg-neutral-100 p-2.5 text-xs text-neutral-800">
+                <div className="rounded-[4px] border border-[#D9481C] bg-[#FDF7F5] p-3 text-xs text-[#D9481C]">
                   {errorMsg}
                 </div>
               )}
@@ -454,24 +445,25 @@ export default function HomePage() {
               <button
                 type="submit"
                 disabled={isRunning}
-                className="w-full rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+                className="w-full rounded-[4px] bg-[#D9481C] px-4 py-2.5 text-sm font-medium text-[#FBF9F4] hover:bg-[#B83B15] disabled:opacity-60"
               >
-                {isRunning ? "Generating Plan..." : "Generate Event Plan"}
+                {isRunning ? "Preparing Run-Sheet..." : "Draft Run-Sheet"}
               </button>
             </form>
           </div>
         </aside>
 
-        {/* Right: Agents + Plan Output */}
-        <section className="space-y-5">
+        {/* Right: Vertical Agent Thread, Revisions + Issues, and Final Run-Sheet Tabs */}
+        <section className="space-y-6">
           <AgentPipelinePanel
-            stages={stages}
+            activeAgent={activeAgent}
             logs={logs}
-            mastermind={mastermind}
+            plans={plans}
             critiques={critiques}
+            currency={input.currency}
           />
 
-          {plans.length > 0 ? (
+          {plans.length > 0 && (
             <PlanResultsPanel
               input={input}
               plans={plans}
@@ -479,14 +471,6 @@ export default function HomePage() {
               onSelectVersion={setSelectedVersionIndex}
               onToggleChecklist={handleToggleChecklist}
             />
-          ) : (
-            <div className="rounded-lg border border-dashed border-neutral-300 bg-white p-8 text-center text-xs text-neutral-500">
-              Enter your event details and click{" "}
-              <span className="font-medium text-neutral-800">
-                Generate Event Plan
-              </span>{" "}
-              to start.
-            </div>
           )}
         </section>
       </main>

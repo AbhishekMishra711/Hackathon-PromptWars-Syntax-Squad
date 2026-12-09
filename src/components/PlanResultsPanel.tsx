@@ -11,6 +11,16 @@ interface PlanResultsPanelProps {
   onToggleChecklist: (planIdx: number, itemId: string) => void;
 }
 
+const SEGMENT_SHADES = [
+  "#1A1A1A",
+  "#47433D",
+  "#6E685F",
+  "#968F83",
+  "#B8B1A5",
+  "#D4CEC2",
+  "#E5E0D5",
+];
+
 function formatMoney(amount: number, currency: EventInput["currency"]) {
   const symbol = currency === "INR" ? "₹" : "$";
   return `${symbol}${amount.toLocaleString("en-IN")}`;
@@ -32,15 +42,17 @@ export function PlanResultsPanel({
 
   const completedCount = plan.checklist.filter((c) => c.completed).length;
   const remaining = input.budget - plan.totalAllocated;
+  const isOverBudget = plan.totalAllocated > input.budget;
 
   const exportMarkdown = () => {
     const lines = [
-      `# ${input.eventType} (v${plan.version})`,
+      `# ${input.eventType} — Run-Sheet (v${plan.version})`,
       `Date: ${input.date} | Guests: ${input.guests} | Budget: ${formatMoney(input.budget, input.currency)}`,
       "",
       "## Schedule",
       ...plan.schedule.map(
-        (s) => `- ${s.startTime} - ${s.endTime}: ${s.title} (${s.owner}) — ${s.notes}`
+        (s) =>
+          `- ${s.startTime} - ${s.endTime}: ${s.title} (${s.owner}) — ${s.notes}`
       ),
       "",
       "## Budget",
@@ -63,34 +75,34 @@ export function PlanResultsPanel({
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${input.eventType.toLowerCase().replace(/\s+/g, "-")}-v${plan.version}.md`;
+    a.download = `${input.eventType.toLowerCase().replace(/\s+/g, "-")}-run-sheet-v${plan.version}.md`;
     a.click();
     URL.revokeObjectURL(url);
   };
 
   return (
-    <div className="rounded-lg border border-neutral-200 bg-white p-5">
+    <section className="rounded-[6px] border border-[#D8D1C3] bg-[#FBF9F4] p-5">
       {/* Header */}
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-neutral-200 pb-4">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#D8D1C3] pb-4">
         <div>
-          <h2 className="text-base font-semibold text-neutral-900">
-            Event Plan (v{plan.version})
+          <h2 className="font-serif text-xl font-medium tracking-tight text-[#1A1A1A]">
+            Final Run-Sheet · v{plan.version}
           </h2>
-          <p className="mt-1 text-xs text-neutral-600">{plan.summary}</p>
+          <p className="mt-1 text-sm text-[#5C574F]">{plan.summary}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {plans.length > 1 && (
-            <div className="inline-flex rounded-md border border-neutral-200 bg-neutral-50 p-0.5">
+            <div className="inline-flex rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] p-0.5">
               {plans.map((p, idx) => (
                 <button
                   key={p.version}
                   type="button"
                   onClick={() => onSelectVersion(idx)}
-                  className={`rounded px-2.5 py-1 text-xs font-medium ${
+                  className={`rounded-[3px] px-2.5 py-1 font-mono text-xs ${
                     idx === selectedVersionIndex
-                      ? "bg-blue-600 text-white"
-                      : "text-neutral-600 hover:text-neutral-900"
+                      ? "bg-[#1A1A1A] text-[#F6F3EC]"
+                      : "text-[#5C574F] hover:text-[#1A1A1A]"
                   }`}
                 >
                   v{p.version}
@@ -102,172 +114,248 @@ export function PlanResultsPanel({
           <button
             type="button"
             onClick={exportMarkdown}
-            className="rounded-md border border-neutral-300 bg-white px-3 py-1.5 text-xs font-medium text-neutral-700 hover:bg-neutral-50"
+            className="rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] px-3 py-1.5 text-xs font-medium text-[#1A1A1A] hover:border-[#1A1A1A]"
           >
             Export .md
           </button>
         </div>
       </div>
 
-      {/* Changes applied in v2 */}
-      {plan.changesApplied.length > 0 && (
-        <div className="mt-4 rounded-md border border-neutral-200 bg-neutral-50 p-3 text-xs">
-          <div className="font-semibold text-neutral-900">Fixes applied:</div>
-          <ul className="mt-1 list-disc space-y-0.5 pl-4 text-neutral-700">
-            {plan.changesApplied.map((chg, idx) => (
-              <li key={idx}>{chg}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-
       {/* Tabs: Schedule, Budget, Checklist */}
-      <div className="mt-4 flex gap-4 border-b border-neutral-200">
+      <div className="mt-4 flex gap-6 border-b border-[#D8D1C3]">
         <button
           type="button"
           onClick={() => setActiveTab("schedule")}
           className={`border-b-2 pb-2.5 text-sm font-medium ${
             activeTab === "schedule"
-              ? "border-blue-600 text-blue-600"
-              : "border-transparent text-neutral-600 hover:text-neutral-900"
+              ? "border-[#1A1A1A] text-[#1A1A1A]"
+              : "border-transparent text-[#5C574F] hover:text-[#1A1A1A]"
           }`}
         >
-          Schedule ({plan.schedule.length})
+          Schedule
         </button>
         <button
           type="button"
           onClick={() => setActiveTab("budget")}
           className={`border-b-2 pb-2.5 text-sm font-medium ${
             activeTab === "budget"
-              ? "border-blue-600 text-blue-600"
-              : "border-transparent text-neutral-600 hover:text-neutral-900"
+              ? "border-[#1A1A1A] text-[#1A1A1A]"
+              : "border-transparent text-[#5C574F] hover:text-[#1A1A1A]"
           }`}
         >
-          Budget ({formatMoney(plan.totalAllocated, input.currency)})
+          Budget
         </button>
         <button
           type="button"
           onClick={() => setActiveTab("checklist")}
           className={`border-b-2 pb-2.5 text-sm font-medium ${
             activeTab === "checklist"
-              ? "border-blue-600 text-blue-600"
-              : "border-transparent text-neutral-600 hover:text-neutral-900"
+              ? "border-[#1A1A1A] text-[#1A1A1A]"
+              : "border-transparent text-[#5C574F] hover:text-[#1A1A1A]"
           }`}
         >
-          Checklist ({completedCount}/{plan.checklist.length})
+          Checklist
         </button>
       </div>
 
       {/* Tab Content */}
-      <div className="mt-4">
+      <div className="mt-5">
         {activeTab === "schedule" && (
-          <div className="divide-y divide-neutral-200 border border-neutral-200 rounded-md">
+          <ol className="relative ml-2 space-y-5 border-l border-[#D8D1C3] pl-6">
             {plan.schedule.map((item) => (
-              <div
-                key={item.id}
-                className="flex flex-col gap-1 p-3 sm:flex-row sm:items-center sm:justify-between"
-              >
-                <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:gap-4">
-                  <span className="shrink-0 font-mono text-xs font-semibold text-blue-600">
-                    {item.startTime} - {item.endTime}
+              <li key={item.id} className="relative">
+                <span className="absolute -left-[29px] top-1.5 h-2 w-2 rounded-[2px] border border-[#1A1A1A] bg-[#F6F3EC]" />
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span className="font-mono text-xs font-medium text-[#1A1A1A]">
+                    {item.startTime} – {item.endTime}
                   </span>
-                  <div>
-                    <div className="text-sm font-medium text-neutral-900">
-                      {item.title}
-                    </div>
-                    <p className="text-xs text-neutral-600">{item.notes}</p>
-                  </div>
+                  <span className="text-xs text-[#5C574F]">{item.owner}</span>
                 </div>
-                <span className="text-xs text-neutral-500">{item.owner}</span>
-              </div>
+                <div className="mt-0.5 text-sm font-medium text-[#1A1A1A]">
+                  {item.title}
+                </div>
+                {item.notes && (
+                  <p className="mt-0.5 text-xs leading-relaxed text-[#5C574F]">
+                    {item.notes}
+                  </p>
+                )}
+              </li>
             ))}
-          </div>
+          </ol>
         )}
 
         {activeTab === "budget" && (
-          <div className="overflow-x-auto rounded-md border border-neutral-200">
-            <table className="w-full border-collapse text-left text-sm">
-              <thead className="bg-neutral-50 text-xs font-semibold text-neutral-700">
-                <tr className="border-b border-neutral-200">
-                  <th className="px-3.5 py-2.5">Category</th>
-                  <th className="px-3.5 py-2.5 text-right">Amount</th>
-                  <th className="px-3.5 py-2.5 text-right">Share</th>
-                  <th className="px-3.5 py-2.5">Notes</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-200 text-xs">
-                {plan.budgetSplit.map((item) => (
-                  <tr key={item.id} className="bg-white">
-                    <td className="px-3.5 py-2.5 font-medium text-neutral-900">
-                      {item.category}
+          <div className="space-y-5">
+            {/* Single Stacked Horizontal Bar */}
+            <div>
+              <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2 text-xs">
+                <span className="font-medium text-[#1A1A1A]">
+                  Allocation Breakdown
+                </span>
+                <span
+                  className={`font-mono ${
+                    isOverBudget ? "font-medium text-[#D9481C]" : "text-[#5C574F]"
+                  }`}
+                >
+                  {formatMoney(plan.totalAllocated, input.currency)} /{" "}
+                  {formatMoney(input.budget, input.currency)}
+                  {isOverBudget ? " (Over budget)" : ""}
+                </span>
+              </div>
+
+              <div
+                className={`flex h-4 w-full overflow-hidden rounded-[4px] border ${
+                  isOverBudget
+                    ? "border-[#D9481C] bg-[#FDF7F5]"
+                    : "border-[#D8D1C3] bg-[#EFEAE0]"
+                }`}
+              >
+                <div className="animate-bar-fill flex h-full w-full">
+                  {plan.budgetSplit.map((b, i) => {
+                    const widthPct =
+                      plan.totalAllocated > 0
+                        ? (b.allocatedAmount /
+                            Math.max(input.budget, plan.totalAllocated)) *
+                          100
+                        : 0;
+                    return (
+                      <div
+                        key={b.id}
+                        style={{
+                          width: `${Math.max(1.5, widthPct)}%`,
+                          backgroundColor: isOverBudget
+                            ? "#D9481C"
+                            : SEGMENT_SHADES[i % SEGMENT_SHADES.length],
+                          opacity: isOverBudget ? Math.max(0.45, 1 - i * 0.1) : 1,
+                        }}
+                        className="h-full border-r border-[#FBF9F4] last:border-r-0 transition-all duration-500"
+                        title={`${b.category}: ${formatMoney(b.allocatedAmount, input.currency)} (${b.percentage}%)`}
+                      />
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Budget Table */}
+            <div className="overflow-x-auto rounded-[4px] border border-[#D8D1C3]">
+              <table className="w-full border-collapse text-left text-sm">
+                <thead className="border-b border-[#D8D1C3] bg-[#F6F3EC] text-xs font-medium text-[#5C574F]">
+                  <tr>
+                    <th className="px-3.5 py-2.5">Category</th>
+                    <th className="px-3.5 py-2.5 text-right">Amount</th>
+                    <th className="px-3.5 py-2.5 text-right">Share</th>
+                    <th className="px-3.5 py-2.5">Notes</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#E5DFD3] text-xs">
+                  {plan.budgetSplit.map((item, i) => (
+                    <tr key={item.id} className="bg-[#FBF9F4]">
+                      <td className="px-3.5 py-2.5 font-medium text-[#1A1A1A]">
+                        <span className="inline-flex items-center gap-2">
+                          <span
+                            className="inline-block h-2 w-2 rounded-[2px]"
+                            style={{
+                              backgroundColor: isOverBudget
+                                ? "#D9481C"
+                                : SEGMENT_SHADES[i % SEGMENT_SHADES.length],
+                            }}
+                          />
+                          {item.category}
+                        </span>
+                      </td>
+                      <td className="px-3.5 py-2.5 text-right font-mono text-[#1A1A1A]">
+                        {formatMoney(item.allocatedAmount, input.currency)}
+                      </td>
+                      <td className="px-3.5 py-2.5 text-right font-mono text-[#5C574F]">
+                        {item.percentage}%
+                      </td>
+                      <td className="px-3.5 py-2.5 text-[#5C574F]">
+                        {item.rationale}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+                <tfoot className="border-t border-[#1A1A1A] bg-[#F6F3EC] text-xs font-medium text-[#1A1A1A]">
+                  <tr>
+                    <td className="px-3.5 py-2.5">Total</td>
+                    <td
+                      className={`px-3.5 py-2.5 text-right font-mono ${
+                        isOverBudget ? "text-[#D9481C]" : "text-[#1A1A1A]"
+                      }`}
+                    >
+                      {formatMoney(plan.totalAllocated, input.currency)}
                     </td>
-                    <td className="px-3.5 py-2.5 text-right font-mono text-neutral-900">
-                      {formatMoney(item.allocatedAmount, input.currency)}
+                    <td className="px-3.5 py-2.5 text-right font-mono">
+                      {input.budget > 0
+                        ? `${Math.round((plan.totalAllocated / input.budget) * 100)}%`
+                        : "-"}
                     </td>
-                    <td className="px-3.5 py-2.5 text-right text-neutral-600">
-                      {item.percentage}%
-                    </td>
-                    <td className="px-3.5 py-2.5 text-neutral-600">
-                      {item.rationale}
+                    <td className="px-3.5 py-2.5 font-normal text-[#5C574F]">
+                      {isOverBudget ? (
+                        <span className="font-mono text-[#D9481C]">
+                          Over by {formatMoney(Math.abs(remaining), input.currency)}
+                        </span>
+                      ) : (
+                        <span className="font-mono">
+                          Unallocated: {formatMoney(remaining, input.currency)}
+                        </span>
+                      )}
                     </td>
                   </tr>
-                ))}
-              </tbody>
-              <tfoot className="border-t border-neutral-300 bg-neutral-50 text-xs font-semibold text-neutral-900">
-                <tr>
-                  <td className="px-3.5 py-2.5">Total Allocated</td>
-                  <td className="px-3.5 py-2.5 text-right font-mono">
-                    {formatMoney(plan.totalAllocated, input.currency)}
-                  </td>
-                  <td className="px-3.5 py-2.5 text-right">
-                    {input.budget > 0
-                      ? `${Math.round((plan.totalAllocated / input.budget) * 100)}%`
-                      : "-"}
-                  </td>
-                  <td className="px-3.5 py-2.5 font-normal text-neutral-600">
-                    Remaining: {formatMoney(remaining, input.currency)} (Limit:{" "}
-                    {formatMoney(input.budget, input.currency)})
-                  </td>
-                </tr>
-              </tfoot>
-            </table>
+                </tfoot>
+              </table>
+            </div>
           </div>
         )}
 
         {activeTab === "checklist" && (
-          <div className="divide-y divide-neutral-200 rounded-md border border-neutral-200">
-            {plan.checklist.map((item) => (
-              <label
-                key={item.id}
-                className="flex cursor-pointer items-start gap-3 p-3 hover:bg-neutral-50"
-              >
-                <input
-                  type="checkbox"
-                  checked={Boolean(item.completed)}
-                  onChange={() =>
-                    onToggleChecklist(selectedVersionIndex, item.id)
-                  }
-                  className="mt-0.5 h-4 w-4 accent-blue-600"
-                />
-                <div className="flex-1">
-                  <div
-                    className={`text-sm ${
-                      item.completed
-                        ? "text-neutral-400 line-through"
-                        : "text-neutral-900"
-                    }`}
-                  >
-                    {item.task}
+          <div>
+            <div className="mb-3 flex items-baseline justify-between border-b border-[#E5DFD3] pb-2">
+              <span className="text-xs font-medium text-[#5C574F]">
+                Action Items
+              </span>
+              <span className="font-mono text-xs font-medium text-[#1A1A1A]">
+                {completedCount} of {plan.checklist.length} done
+              </span>
+            </div>
+
+            <div className="divide-y divide-[#E5DFD3] rounded-[4px] border border-[#D8D1C3] bg-[#FBF9F4]">
+              {plan.checklist.map((item) => (
+                <label
+                  key={item.id}
+                  className="flex cursor-pointer items-start gap-3 px-3.5 py-3 hover:bg-[#F6F3EC]"
+                >
+                  <input
+                    type="checkbox"
+                    checked={Boolean(item.completed)}
+                    onChange={() =>
+                      onToggleChecklist(selectedVersionIndex, item.id)
+                    }
+                    className="mt-0.5 h-4 w-4 rounded-[3px] accent-[#D9481C]"
+                  />
+                  <div className="flex-1">
+                    <div
+                      className={`text-sm ${
+                        item.completed
+                          ? "text-[#5C574F] line-through"
+                          : "text-[#1A1A1A]"
+                      }`}
+                    >
+                      {item.task}
+                    </div>
+                    <div className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-[#5C574F]">
+                      <span>{item.phase}</span>
+                      <span className="font-mono">{item.deadline}</span>
+                      <span>{item.owner}</span>
+                    </div>
                   </div>
-                  <div className="mt-0.5 text-xs text-neutral-500">
-                    {item.phase} · Due {item.deadline} · {item.owner}
-                  </div>
-                </div>
-              </label>
-            ))}
+                </label>
+              ))}
+            </div>
           </div>
         )}
       </div>
-    </div>
+    </section>
   );
 }

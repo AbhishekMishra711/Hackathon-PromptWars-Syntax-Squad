@@ -15,7 +15,7 @@ An AI Event Planner web application built for **H2S PromptWars x Syntax Squad**.
 
 Planning an event manually or with a single AI prompt often misses overspending, overlapping timings, or forgotten logistics. This app separates planning, execution, and verification across three agents, with **budget sum and schedule overlap verification performed in Python code** rather than the LLM.
 
-- **Clean Light UI:** Neutral theme with a single blue accent, Schedule timeline, Budget table, and interactive Checklist.
+- **Editorial Run-Sheet UI:** Warm paper theme (`#F6F3EC`) with a single vermilion accent (`#D9481C`), vertical agent activity thread, `v1` → `v2` diff view, Schedule timeline, Budget bar + table, and tickable Checklist.
 - **Concrete Issue List:** Devil's Advocate reports only concrete problems and fixes, then sends work back to Workhorse when needed.
 - **Export:** Download the final plan as Markdown (`.md`).
 
