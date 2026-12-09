@@ -10,6 +10,7 @@ import {
   type WorkspaceSection,
 } from "@/components/PlanResultsPanel";
 import { VendorIntakePanel } from "@/components/VendorIntakePanel";
+import { VendorReviewPanel } from "@/components/VendorReviewPanel";
 import type {
   AgentLogEntry,
   AgentName,
@@ -22,7 +23,7 @@ import type {
   VendorIntakeItem,
 } from "@/types/planner";
 
-type AppStage = "landing" | "form" | "vendors" | "results";
+type AppStage = "landing" | "form" | "vendors" | "vendor-review" | "results";
 
 function nowMonoTime() {
   return new Date().toLocaleTimeString("en-GB", {
@@ -51,12 +52,15 @@ export default function HomePage() {
   const [vendorIntake, setVendorIntake] = useState<VendorIntakeItem[] | null>(
     null
   );
+  const [searchResults, setSearchResults] = useState<VendorCategoryResult[]>([]);
   const [vendors, setVendors] = useState<VendorCategoryResult[]>([]);
   const [plans, setPlans] = useState<EventPlan[]>([]);
   const [critiques, setCritiques] = useState<DevilsAdvocateOutput[]>([]);
   const [selectedVersionIndex, setSelectedVersionIndex] = useState(0);
   const [activeSection, setActiveSection] =
     useState<WorkspaceSection>("overview");
+
+  const hasExistingPlan = plans.length > 0;
 
   const pushLog = (entry: Omit<AgentLogEntry, "id" | "timestamp">) => {
     setLogs((prev) => [
@@ -100,13 +104,14 @@ export default function HomePage() {
     }
   }
 
-  // Step 1: Mastermind analyzes brief, form disappears cleanly into Step 2 (Vendor Intake)
+  // Step 1: Mastermind analyzes brief; form disappears into Step 2 (Vendor Intake)
   const handleSubmitBrief = async () => {
     setErrorMsg(null);
     setIsBusy(true);
     setLogs([]);
     setMastermind(null);
     setVendorIntake(null);
+    setSearchResults([]);
     setVendors([]);
     setPlans([]);
     setCritiques([]);
@@ -170,7 +175,8 @@ export default function HomePage() {
       setVendorIntake(rentals);
       setStage("vendors");
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Could not analyze brief.";
+      const msg =
+        err instanceof Error ? err.message : "Could not analyze brief.";
       setErrorMsg(msg);
     } finally {
       setActiveAgent(null);
@@ -189,27 +195,13 @@ export default function HomePage() {
     );
   };
 
-  // Step 2 -> 3: Search vendors + Dynamic revision loop (no hardcoded 2-round limit)
-  const handleConfirmVendorsAndBuild = async () => {
-    if (!mastermind || !vendorIntake) return;
+  // Step 2A -> 2B: Search vendors and STOP to display results for user selection
+  const handleSearchVendors = async () => {
+    if (!vendorIntake) return;
     setErrorMsg(null);
     setIsBusy(true);
 
     try {
-      const searchCount = vendorIntake.filter((v) => !v.hasOwnVendor).length;
-      const tSearch = Date.now();
-      setStage("results");
-      setActiveSection("view-run");
-      setActiveAgent({
-        name: "Workhorse",
-        role: "Builder",
-        message:
-          searchCount > 0
-            ? `Searching real vendors for ${searchCount} item(s) near ${input.location}...`
-            : "Recording your vendor quotes...",
-        startedAt: tSearch,
-      });
-
       const vendorRes = await postJson<{ results: VendorCategoryResult[] }>(
         "/api/vendors/search",
         {
@@ -219,11 +211,38 @@ export default function HomePage() {
           currency: input.currency,
         }
       );
-      const resolvedVendors = vendorRes.results;
-      setVendors(resolvedVendors);
-      setVendorIntake(null);
 
-      // Dynamic multi-round loop governed by Devil's Advocate approval
+      setSearchResults(vendorRes.results);
+      const hasSearchedItems = vendorRes.results.some(
+        (r) => r.mode === "web-search"
+      );
+
+      if (hasSearchedItems) {
+        setStage("vendor-review");
+      } else {
+        // All vendors were already entered by the user; proceed directly
+        await runPlanBuild(vendorRes.results);
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Could not search vendors.";
+      setErrorMsg(msg);
+    } finally {
+      setIsBusy(false);
+    }
+  };
+
+  // Step 3: Run Workhorse + Devil's Advocate dynamic revision loop with user-confirmed vendors
+  const runPlanBuild = async (confirmedVendors: VendorCategoryResult[]) => {
+    if (!mastermind) return;
+    setErrorMsg(null);
+    setIsBusy(true);
+    setVendors(confirmedVendors);
+    setVendorIntake(null);
+    setStage("results");
+    setActiveSection("view-run");
+
+    try {
       const maxSafetyRounds = 4;
       let round = 1;
       let previousPlan: EventPlan | null = null;
@@ -231,7 +250,7 @@ export default function HomePage() {
       let shouldContinue = true;
 
       while (shouldContinue && round <= maxSafetyRounds) {
-        const tWork = round === 1 ? tSearch : Date.now();
+        const tWork = Date.now();
         setActiveAgent({
           name: "Workhorse",
           role: "Builder",
@@ -247,7 +266,7 @@ export default function HomePage() {
         }>("/api/agents/workhorse", {
           input,
           mastermind,
-          vendorResults: resolvedVendors,
+          vendorResults: confirmedVendors,
           revisionContext:
             previousPlan && previousCritique
               ? {
@@ -391,9 +410,12 @@ export default function HomePage() {
 
     const currentPlan = plans[selectedVersionIndex];
     if (!currentPlan) return;
-    const matchedBudget = currentPlan.budgetSplit.find((b) =>
-      b.category.toLowerCase().includes(targetVendor.category.toLowerCase()) ||
-      targetVendor.category.toLowerCase().includes(b.category.toLowerCase())
+    const matchedBudget = currentPlan.budgetSplit.find(
+      (b) =>
+        b.category
+          .toLowerCase()
+          .includes(targetVendor.category.toLowerCase()) ||
+        targetVendor.category.toLowerCase().includes(b.category.toLowerCase())
     );
     if (matchedBudget) {
       handleUpdateBudgetAmount(selectedVersionIndex, matchedBudget.id, newAmount);
@@ -408,55 +430,55 @@ export default function HomePage() {
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[#F8FAFC] text-[#0F1E3D]">
-      {/* Header */}
+      {/* Roomier Header with Larger Logo */}
       <header className="shrink-0 border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 sm:px-6 sm:py-5">
           <button
             type="button"
             onClick={() => setStage("landing")}
-            className="flex items-center gap-2.5 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/30"
+            className="flex items-center gap-3 rounded-xl px-1 py-0.5 text-left transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/30"
           >
             <img
               src="/eventwise-logo.svg"
               alt="Eventwise logo"
-              className="h-8 w-8 rounded-lg"
+              className="h-11 w-11 rounded-xl"
             />
-            <span className="text-lg font-bold tracking-tight text-[#0F1E3D]">
+            <span className="text-xl font-bold tracking-tight text-[#0F1E3D] sm:text-2xl">
               Eventwise
             </span>
           </button>
 
           <nav aria-label="Primary" className="flex items-center gap-3">
-            {plans.length > 0 && stage !== "results" && (
+            {hasExistingPlan && stage !== "results" && (
               <button
                 type="button"
                 onClick={() => setStage("results")}
-                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-[#0F1E3D] transition hover:border-[#1E4EEB] hover:text-[#1E4EEB]"
+                className="rounded-xl bg-[#1E4EEB] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#173DC2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/40"
               >
-                View Run-Sheet
+                Go to your plan
               </button>
             )}
-            {stage === "landing" && (
+            {stage === "landing" && !hasExistingPlan && (
               <button
                 type="button"
                 onClick={() => setStage("form")}
-                className="rounded-lg bg-[#1E4EEB] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#173DC2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/40"
+                className="rounded-xl bg-[#1E4EEB] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#173DC2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/40"
               >
-                Plan an Event
+                Plan an event
               </button>
             )}
           </nav>
         </div>
       </header>
 
-      {/* Main Content Area (fits viewport; panels scroll internally if needed) */}
+      {/* Main Content Area */}
       <main className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col overflow-y-auto px-5 py-5">
         {stage === "landing" && (
           <div className="flex min-h-full flex-col justify-between gap-6">
             {/* Hero Section */}
             <section className="grid grid-cols-1 items-center gap-8 rounded-2xl border border-slate-200 bg-white p-6 sm:p-10 lg:grid-cols-[1.05fr_0.95fr]">
               <div className="space-y-5">
-                <span className="inline-block rounded-md bg-blue-50 px-2.5 py-1 text-xs font-medium text-[#1E4EEB]">
+                <span className="inline-block rounded-lg bg-blue-50 px-3 py-1 text-xs font-semibold text-[#1E4EEB]">
                   Event Planning Workspace
                 </span>
                 <h1 className="text-3xl font-bold tracking-tight text-[#0F1E3D] sm:text-4xl">
@@ -464,29 +486,50 @@ export default function HomePage() {
                 </h1>
                 <p className="max-w-lg text-sm leading-relaxed text-slate-600">
                   Enter your brief once. Eventwise splits the work across three
-                  focused reviewers, sources real local vendors, verifies budget
-                  totals and timings in code, and exports a clean Word or PDF
-                  run-sheet.
+                  focused reviewers, sources real local vendors for you to
+                  confirm, verifies budget totals and timings in code, and
+                  exports a clean Word or PDF run-sheet.
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setStage("form")}
-                    className="rounded-xl bg-[#1E4EEB] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#173DC2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/40"
-                  >
-                    Start Planning
-                  </button>
-                  {DEFAULT_PRESETS.map((preset) => (
-                    <button
-                      key={preset.label}
-                      type="button"
-                      onClick={() => startWithPreset(preset.data)}
-                      className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-medium text-slate-700 transition hover:border-[#1E4EEB] hover:bg-blue-50 hover:text-[#1E4EEB]"
-                    >
-                      Try {preset.label}
-                    </button>
-                  ))}
+                  {hasExistingPlan ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setStage("results")}
+                        className="rounded-xl bg-[#1E4EEB] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#173DC2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/40"
+                      >
+                        Continue your plan
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setStage("form")}
+                        className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-[#0F1E3D] transition hover:border-[#1E4EEB] hover:bg-blue-50 hover:text-[#1E4EEB]"
+                      >
+                        Start a new event
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => setStage("form")}
+                        className="rounded-xl bg-[#1E4EEB] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#173DC2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/40"
+                      >
+                        Start Planning
+                      </button>
+                      {DEFAULT_PRESETS.map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => startWithPreset(preset.data)}
+                          className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-medium text-slate-700 transition hover:border-[#1E4EEB] hover:bg-blue-50 hover:text-[#1E4EEB]"
+                        >
+                          Try {preset.label}
+                        </button>
+                      ))}
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -517,11 +560,10 @@ export default function HomePage() {
                   02 · Vendors
                 </div>
                 <div className="mt-1 text-sm font-semibold text-[#0F1E3D]">
-                  Use yours or search locally
+                  Review search results &amp; pick
                 </div>
                 <p className="mt-1 text-xs text-slate-500">
-                  Bring confirmed quotes or run real web searches with source
-                  links.
+                  Pick from real local search options or enter your own vendor.
                 </p>
               </div>
               <div className="rounded-xl border border-slate-200 bg-white p-4">
@@ -559,10 +601,23 @@ export default function HomePage() {
               location={input.location}
               currency={input.currency}
               onUpdateItem={handleUpdateVendorItem}
-              onConfirm={handleConfirmVendorsAndBuild}
+              onConfirm={handleSearchVendors}
               onBackToBrief={() => setStage("form")}
               isBusy={isBusy}
               errorMsg={errorMsg}
+            />
+          </div>
+        )}
+
+        {stage === "vendor-review" && searchResults.length > 0 && (
+          <div className="my-auto py-2">
+            <VendorReviewPanel
+              results={searchResults}
+              location={input.location}
+              currency={input.currency}
+              onConfirmAll={(confirmed) => void runPlanBuild(confirmed)}
+              onBackToIntake={() => setStage("vendors")}
+              isBusy={isBusy}
             />
           </div>
         )}
@@ -590,7 +645,7 @@ export default function HomePage() {
         )}
       </main>
 
-      {/* Clean Small Footer */}
+      {/* Footer */}
       <footer className="shrink-0 border-t border-slate-200 bg-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-2.5 text-xs text-slate-500">
           <span className="font-semibold text-[#0F1E3D]">Eventwise</span>

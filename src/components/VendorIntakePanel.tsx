@@ -132,7 +132,7 @@ export function VendorIntakePanel({
           onClick={onConfirm}
           className="rounded-lg bg-[#1E4EEB] px-6 py-2.5 text-sm font-medium text-white transition hover:bg-[#173DC2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/40 disabled:opacity-60"
         >
-          {isBusy ? "Building plan..." : "Build & Review Plan"}
+          {isBusy ? "Searching vendors..." : "Search & Review Vendors"}
         </button>
       </div>
     </div>

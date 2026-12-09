@@ -84,3 +84,14 @@ Clean up all development leftovers and brand the app as Eventwise:
 - Disable Next.js devIndicators, add Eventwise favicon/apple-icon/OG image, proper metadata, custom 404 and error boundary, custom form validation, focus/hover polish, and clean footer ("Eventwise · Built for PromptWars x Syntax Squad").
 - Switch to a crisp white and royal-blue palette matching the attached Eventwise logo, softer modern font, landing page with hero visual, guided flow where the brief form disappears after submission, dynamic multi-round revision loop with live animated budget reduction/savings, editable estimates/budget amounts, progressive disclosure so screens stay uncluttered, and logo + concise tables inside Word and PDF exports.
 ```
+
+
+## Prompt 16
+```text
+UI/UX refinements:
+1. Replace the static thinking card highlight with a smooth fluid animated gradient border while an agent is working, stopping when finished.
+2. Make the Eventwise header and logo larger and roomier.
+3. Pause after vendor search to list all search results clearly with a "Continue" button under each result and an option to enter a custom vendor/option instead.
+4. Use softer, smoother fonts across the website.
+5. Make clicking the top logo/name return to the landing page without losing any existing plan, and update landing page CTA wording to "Continue your plan" / "Go to your plan" when a plan already exists.
+```

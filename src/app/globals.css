@@ -5,6 +5,12 @@
   --font-mono: var(--font-mono-app), ui-monospace, monospace;
 }
 
+@property --border-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
 :root {
   color-scheme: light;
 }
@@ -68,6 +74,15 @@ body {
   }
 }
 
+@keyframes borderSpin {
+  from {
+    --border-angle: 0deg;
+  }
+  to {
+    --border-angle: 360deg;
+  }
+}
+
 @keyframes ellipsisDots {
   0% {
     content: "";
@@ -84,7 +99,7 @@ body {
 }
 
 .animate-fade-slide {
-  animation: fadeInSlide 260ms ease-out both;
+  animation: fadeInSlide 280ms ease-out both;
 }
 
 .animate-bar-fill {
@@ -95,6 +110,18 @@ body {
 .skeleton-line {
   background-color: #e2e8f0;
   animation: skeletonFade 1.5s ease-in-out infinite;
+}
+
+.thinking-border-wrap {
+  background: conic-gradient(
+    from var(--border-angle),
+    #1e4eeb 0deg,
+    #60a5fa 90deg,
+    #f5b027 180deg,
+    #93c5fd 270deg,
+    #1e4eeb 360deg
+  );
+  animation: borderSpin 3.2s linear infinite;
 }
 
 .thinking-dots::after {
