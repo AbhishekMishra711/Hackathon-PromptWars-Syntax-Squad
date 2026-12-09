@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { ThinkingCard } from "@/components/ThinkingCard";
 import { formatMoney } from "@/lib/format";
 import { computePlanDiff } from "@/lib/plan-diff";
 import type {
@@ -58,50 +59,32 @@ function AnimatedCounter({
   return <>{formatMoney(display, currency)}</>;
 }
 
-function LiveThinkingRow({
-  activeAgent,
-}: {
-  activeAgent: NonNullable<AgentPipelinePanelProps["activeAgent"]>;
-}) {
-  const [elapsed, setElapsed] = useState(0);
+function agentAccentClass(agent: AgentName, flagged?: boolean): string {
+  if (flagged) return "border-red-200 border-l-4 border-l-red-500 bg-red-50/35";
+  switch (agent) {
+    case "Mastermind":
+      return "border-slate-200 border-l-4 border-l-[#1E4EEB] bg-white";
+    case "Workhorse":
+      return "border-slate-200 border-l-4 border-l-teal-600 bg-white";
+    case "Devil's Advocate":
+      return "border-slate-200 border-l-4 border-l-amber-500 bg-white";
+    default:
+      return "border-slate-200 bg-white";
+  }
+}
 
-  useEffect(() => {
-    setElapsed((Date.now() - activeAgent.startedAt) / 1000);
-    const id = setInterval(() => {
-      setElapsed((Date.now() - activeAgent.startedAt) / 1000);
-    }, 100);
-    return () => clearInterval(id);
-  }, [activeAgent.startedAt]);
-
-  return (
-    <li className="animate-fade-slide thinking-border-wrap rounded-xl p-[2px]">
-      <div className="rounded-[10px] bg-white p-3.5">
-        <div className="flex items-baseline justify-between gap-2">
-          <div className="text-sm">
-            <span className="font-semibold text-[#0F1E3D]">
-              {activeAgent.name}
-            </span>
-            <span className="ml-2 text-xs text-slate-500">
-              {activeAgent.role}
-            </span>
-          </div>
-          <span className="font-mono text-xs font-medium text-[#1E4EEB]">
-            {elapsed.toFixed(1)}s
-          </span>
-        </div>
-        <div className="mt-1 flex items-center gap-2 text-xs font-medium text-[#1E4EEB]">
-          <span className="thinking-dots">Thinking</span>
-          <span className="font-normal text-slate-600">
-            {activeAgent.message}
-          </span>
-        </div>
-        <div className="mt-2.5 space-y-1.5">
-          <div className="skeleton-line h-2.5 w-3/4 rounded-md" />
-          <div className="skeleton-line h-2.5 w-1/2 rounded-md" />
-        </div>
-      </div>
-    </li>
-  );
+function agentRolePillClass(agent: AgentName, flagged?: boolean): string {
+  if (flagged) return "bg-red-50 text-red-700";
+  switch (agent) {
+    case "Mastermind":
+      return "bg-blue-50 text-[#1E4EEB]";
+    case "Workhorse":
+      return "bg-teal-50 text-teal-700";
+    case "Devil's Advocate":
+      return "bg-amber-50 text-amber-800";
+    default:
+      return "bg-slate-100 text-slate-600";
+  }
 }
 
 function ReasoningAccordion({ entry }: { entry: AgentLogEntry }) {
@@ -334,22 +317,22 @@ export function AgentPipelinePanel({
     <div className="space-y-4">
       {/* Live Dynamic Budget Tracker */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5">
-          <div className="text-[11px] font-medium text-slate-500">
+        <div className="rounded-xl border border-blue-200 border-t-4 border-t-[#1E4EEB] bg-blue-50/40 p-3.5">
+          <div className="text-[11px] font-semibold text-[#1E4EEB]">
             Total Budget
           </div>
-          <div className="mt-1 font-mono text-base font-semibold text-[#0F1E3D]">
+          <div className="mt-1 font-mono text-base font-bold text-[#0F1E3D]">
             {formatMoney(budgetLimit, currency)}
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5">
-          <div className="text-[11px] font-medium text-slate-500">
+        <div className="rounded-xl border border-indigo-200 border-t-4 border-t-indigo-600 bg-indigo-50/40 p-3.5">
+          <div className="text-[11px] font-semibold text-indigo-700">
             Current Spend
           </div>
           <div
-            className={`mt-1 font-mono text-base font-semibold ${
-              currentSpend > budgetLimit ? "text-red-600" : "text-[#1E4EEB]"
+            className={`mt-1 font-mono text-base font-bold ${
+              currentSpend > budgetLimit ? "text-red-600" : "text-indigo-700"
             }`}
           >
             {latestPlan ? (
@@ -360,12 +343,22 @@ export function AgentPipelinePanel({
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5">
-          <div className="text-[11px] font-medium text-slate-500">
+        <div
+          className={`rounded-xl border border-t-4 p-3.5 ${
+            remaining < 0
+              ? "border-red-200 border-t-red-600 bg-red-50/40"
+              : "border-emerald-200 border-t-emerald-600 bg-emerald-50/40"
+          }`}
+        >
+          <div
+            className={`text-[11px] font-semibold ${
+              remaining < 0 ? "text-red-700" : "text-emerald-700"
+            }`}
+          >
             Money Left
           </div>
           <div
-            className={`mt-1 font-mono text-base font-semibold ${
+            className={`mt-1 font-mono text-base font-bold ${
               remaining < 0 ? "text-red-600" : "text-emerald-700"
             }`}
           >
@@ -377,11 +370,11 @@ export function AgentPipelinePanel({
           </div>
         </div>
 
-        <div className="rounded-xl border border-slate-200 bg-white p-3.5">
-          <div className="text-[11px] font-medium text-slate-500">
+        <div className="rounded-xl border border-amber-200 border-t-4 border-t-amber-500 bg-amber-50/40 p-3.5">
+          <div className="text-[11px] font-semibold text-amber-800">
             {savedVsV1 > 0 ? "Saved vs v1" : "Drafts"}
           </div>
-          <div className="mt-1 font-mono text-base font-semibold text-emerald-700">
+          <div className="mt-1 font-mono text-base font-bold text-amber-900">
             {savedVsV1 > 0 ? (
               <>
                 +<AnimatedCounter value={savedVsV1} currency={currency} />
@@ -407,18 +400,22 @@ export function AgentPipelinePanel({
             <li
               key={entry.id}
               style={{ animationDelay: `${Math.min(idx * 45, 220)}ms` }}
-              className={`animate-fade-slide rounded-xl border p-3 ${
+              className={`animate-fade-slide rounded-xl border p-3.5 ${agentAccentClass(
+                entry.agent,
                 entry.flagged
-                  ? "border-red-200 bg-red-50/30"
-                  : "border-slate-200 bg-white"
-              }`}
+              )}`}
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <div className="text-sm">
+                <div className="flex flex-wrap items-center gap-2 text-sm">
                   <span className="font-semibold text-[#0F1E3D]">
                     {entry.agent}
                   </span>
-                  <span className="ml-2 text-xs text-slate-500">
+                  <span
+                    className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${agentRolePillClass(
+                      entry.agent,
+                      entry.flagged
+                    )}`}
+                  >
                     {entry.role}
                     {entry.round ? ` · Round ${entry.round}` : ""}
                   </span>
@@ -428,7 +425,7 @@ export function AgentPipelinePanel({
                 </span>
               </div>
               <p
-                className={`mt-1 line-clamp-2 text-xs leading-relaxed ${
+                className={`mt-1.5 line-clamp-2 text-xs leading-relaxed ${
                   entry.flagged ? "text-red-700" : "text-slate-600"
                 }`}
               >
@@ -438,7 +435,16 @@ export function AgentPipelinePanel({
             </li>
           ))}
 
-          {activeAgent && <LiveThinkingRow activeAgent={activeAgent} />}
+          {activeAgent && (
+            <li>
+              <ThinkingCard
+                title={activeAgent.name}
+                role={activeAgent.role}
+                message={activeAgent.message}
+                startedAt={activeAgent.startedAt}
+              />
+            </li>
+          )}
         </ol>
       </div>
 

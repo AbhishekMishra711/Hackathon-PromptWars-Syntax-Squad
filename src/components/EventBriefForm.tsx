@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { ThinkingCard } from "@/components/ThinkingCard";
 import type {
   AvLevel,
   CurrencyCode,
@@ -132,6 +133,15 @@ export function EventBriefForm({
 }: EventBriefFormProps) {
   const [showAdditional, setShowAdditional] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [busyStartedAt, setBusyStartedAt] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (isBusy) {
+      setBusyStartedAt(Date.now());
+    } else {
+      setBusyStartedAt(null);
+    }
+  }, [isBusy]);
 
   const toggleMeal = (meal: string) => {
     const exists = input.mealsNeeded.includes(meal);
@@ -719,6 +729,15 @@ export function EventBriefForm({
           >
             {errorMsg}
           </div>
+        )}
+
+        {isBusy && busyStartedAt && (
+          <ThinkingCard
+            title="Mastermind"
+            role="Planner"
+            message={`Analyzing ${input.eventType} requirements and rental items...`}
+            startedAt={busyStartedAt}
+          />
         )}
 
         <div className="flex items-center justify-between gap-3 pt-1">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AgentPipelinePanel,
   DiffAndIssuesBlock,
@@ -109,6 +109,42 @@ export function PlanResultsPanel({
   const [phaseFilter, setPhaseFilter] = useState<
     "All" | "Pre-Event" | "Day-Of" | "Post-Event"
   >("All");
+  const [userScrolledUp, setUserScrolledUp] = useState(false);
+
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const autoFollowRef = useRef(true);
+
+  const handleWorkspaceScroll = () => {
+    const el = scrollContainerRef.current;
+    if (!el || activeSection !== "view-run") return;
+    const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    if (distFromBottom > 72) {
+      autoFollowRef.current = false;
+      setUserScrolledUp(true);
+    } else if (distFromBottom <= 48) {
+      autoFollowRef.current = true;
+      setUserScrolledUp(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeSection !== "view-run") {
+      autoFollowRef.current = true;
+      setUserScrolledUp(false);
+      return;
+    }
+    const el = scrollContainerRef.current;
+    if (!el || !autoFollowRef.current) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+  }, [logs.length, activeAgent, activeSection]);
+
+  const jumpToLatest = () => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    autoFollowRef.current = true;
+    setUserScrolledUp(false);
+    el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+  };
 
   const plan = plans[selectedVersionIndex] ?? plans[0] ?? null;
 
@@ -283,7 +319,11 @@ export function PlanResultsPanel({
       </aside>
 
       {/* Main Workspace Panel */}
-      <div className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-6">
+      <div
+        ref={scrollContainerRef}
+        onScroll={handleWorkspaceScroll}
+        className="relative min-h-0 flex-1 overflow-y-auto p-5 sm:p-6"
+      >
         {activeSection === "overview" && plan && (
           <div className="animate-fade-slide space-y-5">
             <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 pb-3">
@@ -301,43 +341,53 @@ export function PlanResultsPanel({
             </div>
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-                <div className="text-[11px] font-medium text-slate-500">
+              <div className="rounded-xl border border-blue-200 border-t-4 border-t-[#1E4EEB] bg-blue-50/40 p-3.5">
+                <div className="text-[11px] font-semibold text-[#1E4EEB]">
                   Total Budget
                 </div>
-                <div className="mt-1 font-mono text-base font-semibold text-[#0F1E3D]">
+                <div className="mt-1 font-mono text-base font-bold text-[#0F1E3D]">
                   {formatMoney(input.budget, input.currency)}
                 </div>
               </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-                <div className="text-[11px] font-medium text-slate-500">
+              <div className="rounded-xl border border-indigo-200 border-t-4 border-t-indigo-600 bg-indigo-50/40 p-3.5">
+                <div className="text-[11px] font-semibold text-indigo-700">
                   Planned Spend
                 </div>
                 <div
-                  className={`mt-1 font-mono text-base font-semibold ${
-                    isOverBudget ? "text-red-600" : "text-[#1E4EEB]"
+                  className={`mt-1 font-mono text-base font-bold ${
+                    isOverBudget ? "text-red-600" : "text-indigo-700"
                   }`}
                 >
                   {formatMoney(plan.totalAllocated, input.currency)}
                 </div>
               </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-                <div className="text-[11px] font-medium text-slate-500">
+              <div
+                className={`rounded-xl border border-t-4 p-3.5 ${
+                  remaining < 0
+                    ? "border-red-200 border-t-red-600 bg-red-50/40"
+                    : "border-emerald-200 border-t-emerald-600 bg-emerald-50/40"
+                }`}
+              >
+                <div
+                  className={`text-[11px] font-semibold ${
+                    remaining < 0 ? "text-red-700" : "text-emerald-700"
+                  }`}
+                >
                   Remaining
                 </div>
                 <div
-                  className={`mt-1 font-mono text-base font-semibold ${
+                  className={`mt-1 font-mono text-base font-bold ${
                     remaining < 0 ? "text-red-600" : "text-emerald-700"
                   }`}
                 >
                   {formatMoney(remaining, input.currency)}
                 </div>
               </div>
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
-                <div className="text-[11px] font-medium text-slate-500">
+              <div className="rounded-xl border border-amber-200 border-t-4 border-t-amber-500 bg-amber-50/40 p-3.5">
+                <div className="text-[11px] font-semibold text-amber-800">
                   Checklist
                 </div>
-                <div className="mt-1 font-mono text-base font-semibold text-[#0F1E3D]">
+                <div className="mt-1 font-mono text-base font-bold text-amber-900">
                   {completedCount} of {plan.checklist.length} done
                 </div>
               </div>
@@ -842,15 +892,28 @@ export function PlanResultsPanel({
         )}
 
         {activeSection === "view-run" && (
-          <AgentPipelinePanel
-            activeAgent={activeAgent}
-            logs={logs}
-            plans={plans}
-            critiques={critiques}
-            budgetLimit={input.budget}
-            currency={input.currency}
-            showDiffSection={true}
-          />
+          <div className="relative">
+            <AgentPipelinePanel
+              activeAgent={activeAgent}
+              logs={logs}
+              plans={plans}
+              critiques={critiques}
+              budgetLimit={input.budget}
+              currency={input.currency}
+              showDiffSection={true}
+            />
+            {userScrolledUp && isBusy && (
+              <div className="sticky bottom-3 mt-3 flex justify-center">
+                <button
+                  type="button"
+                  onClick={jumpToLatest}
+                  className="rounded-full border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-medium text-[#1E4EEB] transition hover:border-[#1E4EEB] hover:bg-blue-50"
+                >
+                  Jump to latest ↓
+                </button>
+              </div>
+            )}
+          </div>
         )}
       </div>
     </div>

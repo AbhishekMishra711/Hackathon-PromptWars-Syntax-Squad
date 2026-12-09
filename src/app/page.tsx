@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   DEFAULT_PRESETS,
   EventBriefForm,
@@ -59,6 +59,12 @@ export default function HomePage() {
   const [selectedVersionIndex, setSelectedVersionIndex] = useState(0);
   const [activeSection, setActiveSection] =
     useState<WorkspaceSection>("overview");
+  const [prefetchStatus, setPrefetchStatus] = useState<
+    "idle" | "loading" | "ready"
+  >("idle");
+  const prefetchPromiseRef = useRef<Promise<VendorCategoryResult[]> | null>(
+    null
+  );
 
   const hasExistingPlan = plans.length > 0;
 
@@ -116,6 +122,8 @@ export default function HomePage() {
     setPlans([]);
     setCritiques([]);
     setSelectedVersionIndex(0);
+    setPrefetchStatus("idle");
+    prefetchPromiseRef.current = null;
 
     const t0 = Date.now();
     try {
@@ -174,6 +182,28 @@ export default function HomePage() {
 
       setVendorIntake(rentals);
       setStage("vendors");
+
+      // Background prefetch local vendor searches while the user reviews Step 2
+      setPrefetchStatus("loading");
+      const bgPromise = postJson<{ results: VendorCategoryResult[] }>(
+        "/api/vendors/search",
+        {
+          items: rentals,
+          location: input.location,
+          guests: input.guests,
+          budget: input.budget,
+          currency: input.currency,
+        }
+      )
+        .then((res) => {
+          setPrefetchStatus("ready");
+          return res.results;
+        })
+        .catch(() => {
+          setPrefetchStatus("idle");
+          return [] as VendorCategoryResult[];
+        });
+      prefetchPromiseRef.current = bgPromise;
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : "Could not analyze brief.";
@@ -195,33 +225,69 @@ export default function HomePage() {
     );
   };
 
-  // Step 2A -> 2B: Search vendors and STOP to display results for user selection
+  // Step 2A -> 2B: Merge prefetched web results with any user-entered vendors and show review list
   const handleSearchVendors = async () => {
     if (!vendorIntake) return;
     setErrorMsg(null);
     setIsBusy(true);
 
     try {
-      const vendorRes = await postJson<{ results: VendorCategoryResult[] }>(
-        "/api/vendors/search",
-        {
-          items: vendorIntake,
-          location: input.location,
-          guests: input.guests,
-          currency: input.currency,
-        }
-      );
+      const searchItems = vendorIntake.filter((v) => !v.hasOwnVendor);
+      let searchedResults: VendorCategoryResult[] = [];
 
-      setSearchResults(vendorRes.results);
-      const hasSearchedItems = vendorRes.results.some(
-        (r) => r.mode === "web-search"
-      );
+      if (searchItems.length > 0) {
+        if (prefetchPromiseRef.current) {
+          const prefetched = await prefetchPromiseRef.current;
+          if (prefetched.length > 0) {
+            searchedResults = prefetched;
+          }
+        }
+        if (searchedResults.length === 0) {
+          const vendorRes = await postJson<{ results: VendorCategoryResult[] }>(
+            "/api/vendors/search",
+            {
+              items: searchItems,
+              location: input.location,
+              guests: input.guests,
+              budget: input.budget,
+              currency: input.currency,
+            }
+          );
+          searchedResults = vendorRes.results;
+        }
+      }
+
+      const ownItems = vendorIntake.filter((v) => v.hasOwnVendor);
+      let ownResults: VendorCategoryResult[] = [];
+      if (ownItems.length > 0) {
+        const ownRes = await postJson<{ results: VendorCategoryResult[] }>(
+          "/api/vendors/search",
+          {
+            items: ownItems,
+            location: input.location,
+            guests: input.guests,
+            budget: input.budget,
+            currency: input.currency,
+          }
+        );
+        ownResults = ownRes.results;
+      }
+
+      const byId = new Map<string, VendorCategoryResult>();
+      for (const r of searchedResults) byId.set(r.itemId, r);
+      for (const r of ownResults) byId.set(r.itemId, r);
+
+      const merged = vendorIntake
+        .map((item) => byId.get(item.id))
+        .filter((r): r is VendorCategoryResult => Boolean(r));
+
+      setSearchResults(merged);
+      const hasSearchedItems = merged.some((r) => r.mode === "web-search");
 
       if (hasSearchedItems) {
         setStage("vendor-review");
       } else {
-        // All vendors were already entered by the user; proceed directly
-        await runPlanBuild(vendorRes.results);
+        await runPlanBuild(merged);
       }
     } catch (err) {
       const msg =
@@ -600,6 +666,7 @@ export default function HomePage() {
               items={vendorIntake}
               location={input.location}
               currency={input.currency}
+              prefetchStatus={prefetchStatus}
               onUpdateItem={handleUpdateVendorItem}
               onConfirm={handleSearchVendors}
               onBackToBrief={() => setStage("form")}

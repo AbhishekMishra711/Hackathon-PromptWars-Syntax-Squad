@@ -1,11 +1,14 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import { ThinkingCard } from "@/components/ThinkingCard";
 import type { CurrencyCode, VendorIntakeItem } from "@/types/planner";
 
 interface VendorIntakePanelProps {
   items: VendorIntakeItem[];
   location: string;
   currency: CurrencyCode;
+  prefetchStatus: "idle" | "loading" | "ready";
   onUpdateItem: (id: string, patch: Partial<VendorIntakeItem>) => void;
   onConfirm: () => void;
   onBackToBrief: () => void;
@@ -13,40 +16,72 @@ interface VendorIntakePanelProps {
   errorMsg: string | null;
 }
 
+const ACCENT_BORDERS = [
+  "border-l-[#1E4EEB]",
+  "border-l-amber-500",
+  "border-l-teal-600",
+  "border-l-indigo-500",
+  "border-l-emerald-600",
+];
+
 export function VendorIntakePanel({
   items,
   location,
   currency,
+  prefetchStatus,
   onUpdateItem,
   onConfirm,
   onBackToBrief,
   isBusy,
   errorMsg,
 }: VendorIntakePanelProps) {
+  const [busyStartedAt, setBusyStartedAt] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (isBusy) {
+      setBusyStartedAt(Date.now());
+    } else {
+      setBusyStartedAt(null);
+    }
+  }, [isBusy]);
+
   return (
     <div className="mx-auto w-full max-w-2xl animate-fade-slide rounded-2xl border border-slate-200 bg-white p-6">
-      <div className="border-b border-slate-100 pb-4">
-        <h2 className="text-lg font-semibold text-[#0F1E3D]">
-          Confirm your vendors
-        </h2>
-        <p className="mt-0.5 text-xs text-slate-500">
-          Step 2 of 3 · Add any vendor you already have, or let Eventwise search
-          near <span className="font-medium text-[#0F1E3D]">{location}</span>.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-4">
+        <div>
+          <h2 className="text-lg font-semibold text-[#0F1E3D]">
+            Confirm your vendors
+          </h2>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Step 2 of 3 · Add any vendor you already have, or let Eventwise
+            search near <span className="font-medium text-[#0F1E3D]">{location}</span>.
+          </p>
+        </div>
+
+        {prefetchStatus === "loading" && (
+          <span className="rounded-md bg-blue-50 px-2.5 py-1 text-[11px] font-medium text-[#1E4EEB]">
+            Preloading local options...
+          </span>
+        )}
+        {prefetchStatus === "ready" && (
+          <span className="rounded-md bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-700">
+            Local options ready
+          </span>
+        )}
       </div>
 
-      <div className="mt-4 max-h-[52vh] space-y-2.5 overflow-y-auto pr-1">
-        {items.map((item) => (
+      <div className="mt-4 max-h-[50vh] space-y-2.5 overflow-y-auto pr-1">
+        {items.map((item, idx) => (
           <div
             key={item.id}
-            className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs transition hover:border-slate-300"
+            className={`rounded-xl border border-slate-200 border-l-4 ${ACCENT_BORDERS[idx % ACCENT_BORDERS.length]} bg-slate-50/60 p-3.5 text-xs transition hover:bg-white`}
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <span className="text-sm font-medium text-[#0F1E3D]">
                   {item.itemName}
                 </span>
-                <span className="ml-2 rounded-md bg-white px-2 py-0.5 text-[11px] text-slate-500 border border-slate-200">
+                <span className="ml-2 rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-600">
                   {item.category}
                 </span>
               </div>
@@ -110,8 +145,22 @@ export function VendorIntakePanel({
         ))}
       </div>
 
+      {isBusy && busyStartedAt && (
+        <div className="mt-4">
+          <ThinkingCard
+            title="Vendor Search"
+            role="Discovery"
+            message={`Gathering local vendor listings near ${location}...`}
+            startedAt={busyStartedAt}
+          />
+        </div>
+      )}
+
       {errorMsg && (
-        <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+        <div
+          role="alert"
+          className="mt-4 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700"
+        >
           {errorMsg}
         </div>
       )}

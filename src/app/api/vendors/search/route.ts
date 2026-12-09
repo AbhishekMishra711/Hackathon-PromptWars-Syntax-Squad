@@ -10,6 +10,7 @@ export async function POST(request: Request) {
       items?: VendorIntakeItem[];
       location?: string;
       guests?: number;
+      budget?: number;
       currency?: CurrencyCode;
     };
 
@@ -24,6 +25,7 @@ export async function POST(request: Request) {
       items: body.items,
       location: body.location.trim(),
       guests: Number(body.guests) || 50,
+      totalBudget: Number(body.budget) || 50000,
       currency: body.currency === "USD" ? "USD" : "INR",
     });
 

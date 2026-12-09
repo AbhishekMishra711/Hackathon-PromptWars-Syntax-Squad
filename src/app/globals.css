@@ -2,7 +2,11 @@
 
 @theme inline {
   --font-sans: var(--font-sans-app), system-ui, -apple-system, sans-serif;
-  --font-mono: var(--font-mono-app), ui-monospace, monospace;
+  --font-mono: var(--font-num-app), var(--font-sans-app), system-ui, sans-serif;
+}
+
+.font-mono {
+  font-variant-numeric: tabular-nums;
 }
 
 @property --border-angle {

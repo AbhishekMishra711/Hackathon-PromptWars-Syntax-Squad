@@ -95,3 +95,13 @@ UI/UX refinements:
 4. Use softer, smoother fonts across the website.
 5. Make clicking the top logo/name return to the landing page without losing any existing plan, and update landing page CTA wording to "Continue your plan" / "Go to your plan" when a plan already exists.
 ```
+
+
+## Prompt 17
+```text
+Final UX, visual polish, and performance upgrades:
+- Replace the weird monospace number font with a clean, pleasant tabular-nums font.
+- Add richer balanced multi-color accents across metric cards, agent activity rows, and vendor search cards.
+- Upgrade vendor search with cloud-reliable multi-source search (Tavily, DuckDuckGo, Bing, and OpenStreetMap local listings) and scale fallback estimates realistically to the event budget.
+- Show the fluid animated Thinking border card on every processing step, prefetch vendor searches in the background during Step 2, and add ChatGPT/Claude-style smart auto-scroll in View Run that yields immediately when the user scrolls manually.
+```

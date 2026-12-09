@@ -25,7 +25,7 @@ function decodeHtml(str: string): string {
     .trim();
 }
 
-function extractRealUrl(rawHref: string): string {
+function extractDuckDuckGoUrl(rawHref: string): string {
   const cleanHref = rawHref.replace(/&amp;/g, "&").trim();
   if (cleanHref.includes("uddg=")) {
     const match = cleanHref.match(/[?&]uddg=([^&]+)/);
@@ -41,6 +41,22 @@ function extractRealUrl(rawHref: string): string {
   return cleanHref;
 }
 
+function extractBingUrl(rawHref: string): string {
+  const clean = rawHref.replace(/&amp;/g, "&").trim();
+  try {
+    const urlObj = new URL(clean);
+    const u = urlObj.searchParams.get("u");
+    if (u && u.startsWith("a1")) {
+      const b64 = u.slice(2).replace(/-/g, "+").replace(/_/g, "/");
+      const decoded = Buffer.from(b64, "base64").toString("utf8");
+      if (isSafeHttpUrl(decoded)) return decoded;
+    }
+    return clean;
+  } catch {
+    return clean;
+  }
+}
+
 async function searchWithTavily(query: string): Promise<RawSearchHit[]> {
   const apiKey = process.env.TAVILY_API_KEY?.trim();
   if (!apiKey) return [];
@@ -48,7 +64,7 @@ async function searchWithTavily(query: string): Promise<RawSearchHit[]> {
   const res = await fetch("https://api.tavily.com/search", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    signal: AbortSignal.timeout(8000),
+    signal: AbortSignal.timeout(7000),
     body: JSON.stringify({
       api_key: apiKey,
       query,
@@ -73,7 +89,7 @@ async function searchWithDuckDuckGo(query: string): Promise<RawSearchHit[]> {
   const res = await fetch(
     `https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`,
     {
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(6500),
       headers: {
         "User-Agent":
           "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
@@ -97,7 +113,7 @@ async function searchWithDuckDuckGo(query: string): Promise<RawSearchHit[]> {
 
   const hits: RawSearchHit[] = [];
   for (let i = 0; i < Math.min(linkMatches.length, 6); i++) {
-    const url = extractRealUrl(linkMatches[i][1]);
+    const url = extractDuckDuckGoUrl(linkMatches[i][1]);
     const title = decodeHtml(linkMatches[i][2]);
     const snippet = snippetMatches[i] ? decodeHtml(snippetMatches[i][1]) : "";
     if (isSafeHttpUrl(url) && title) {
@@ -107,10 +123,97 @@ async function searchWithDuckDuckGo(query: string): Promise<RawSearchHit[]> {
   return hits;
 }
 
-async function runRealWebSearch(query: string): Promise<{
+async function searchWithBing(query: string): Promise<RawSearchHit[]> {
+  const res = await fetch(
+    `https://www.bing.com/search?q=${encodeURIComponent(query)}`,
+    {
+      signal: AbortSignal.timeout(6500),
+      headers: {
+        "User-Agent":
+          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+        "Accept-Language": "en-IN,en;q=0.9",
+      },
+    }
+  );
+  if (!res.ok) return [];
+  const html = await res.text();
+  const algos = [
+    ...html.matchAll(
+      /<li class="b_algo"[\s\S]*?<h2><a[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a><\/h2>([\s\S]*?)<\/li>/g
+    ),
+  ];
+
+  const hits: RawSearchHit[] = [];
+  for (const m of algos.slice(0, 6)) {
+    const url = extractBingUrl(m[1]);
+    const title = decodeHtml(m[2]);
+    const snippet = decodeHtml(m[3]).slice(0, 240);
+    if (isSafeHttpUrl(url) && title) {
+      hits.push({ title, url, snippet });
+    }
+  }
+  return hits;
+}
+
+async function searchWithNominatim(
+  itemName: string,
+  location: string
+): Promise<RawSearchHit[]> {
+  const cleanTerm = itemName
+    .replace(/&/g, " ")
+    .replace(/services|rental|equipment/gi, "")
+    .trim();
+  const res = await fetch(
+    `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(`${cleanTerm} ${location}`)}&format=jsonv2&addressdetails=1&extratags=1&limit=5`,
+    {
+      signal: AbortSignal.timeout(6500),
+      headers: {
+        "User-Agent": "EventwisePlanner/1.0 (https://eventwise-ai-xi.vercel.app)",
+      },
+    }
+  );
+  if (!res.ok) return [];
+  const rows = (await res.json()) as Array<{
+    display_name?: string;
+    osm_type?: string;
+    osm_id?: number;
+    type?: string;
+    extratags?: Record<string, string>;
+  }>;
+
+  return rows
+    .filter((r) => r.display_name)
+    .slice(0, 4)
+    .map((r) => {
+      const nameParts = String(r.display_name).split(",");
+      const shortName = nameParts[0]?.trim() || String(r.display_name);
+      const area = nameParts.slice(1, 3).join(",").trim();
+      const rawSite =
+        r.extratags?.website || r.extratags?.["contact:website"] || "";
+      const fallbackUrl =
+        r.osm_type && r.osm_id
+          ? `https://www.openstreetmap.org/${r.osm_type}/${r.osm_id}`
+          : "https://www.openstreetmap.org";
+      const url = isSafeHttpUrl(rawSite) ? rawSite : fallbackUrl;
+      return {
+        title: shortName,
+        url,
+        snippet: area
+          ? `Local listing (${r.type || "business"}) in ${area}`
+          : String(r.display_name),
+      };
+    });
+}
+
+async function runRealWebSearch(
+  itemName: string,
+  location: string
+): Promise<{
   hits: RawSearchHit[];
   provider: string;
 }> {
+  const query = `${itemName} services in ${location} pricing`;
+
   if (process.env.TAVILY_API_KEY?.trim()) {
     try {
       const tavilyHits = await searchWithTavily(query);
@@ -118,15 +221,34 @@ async function runRealWebSearch(query: string): Promise<{
         return { hits: tavilyHits, provider: "Tavily" };
       }
     } catch {
-      // Fall back to DuckDuckGo if Tavily fails
+      // Fall through to keyless search
     }
   }
-  try {
-    const ddgHits = await searchWithDuckDuckGo(query);
-    return { hits: ddgHits, provider: "DuckDuckGo" };
-  } catch {
-    return { hits: [], provider: "None" };
+
+  // Run DuckDuckGo and Bing in parallel so at least one succeeds on cloud IPs
+  const [ddgRes, bingRes] = await Promise.allSettled([
+    searchWithDuckDuckGo(query),
+    searchWithBing(query),
+  ]);
+
+  if (ddgRes.status === "fulfilled" && ddgRes.value.length > 0) {
+    return { hits: ddgRes.value, provider: "DuckDuckGo" };
   }
+  if (bingRes.status === "fulfilled" && bingRes.value.length > 0) {
+    return { hits: bingRes.value, provider: "Bing" };
+  }
+
+  // OpenStreetMap Nominatim local business fallback (always works from Vercel/AWS)
+  try {
+    const osmHits = await searchWithNominatim(itemName, location);
+    if (osmHits.length > 0) {
+      return { hits: osmHits, provider: "OpenStreetMap" };
+    }
+  } catch {
+    // Ignore
+  }
+
+  return { hits: [], provider: "None" };
 }
 
 async function estimateAverageCost(params: {
@@ -134,29 +256,35 @@ async function estimateAverageCost(params: {
   category: string;
   location: string;
   guests: number;
+  totalBudget: number;
   currency: CurrencyCode;
 }): Promise<number> {
+  const safeCap = Math.max(1000, Math.round(params.totalBudget * 0.65));
   try {
     const { data } = await callGeminiJson<{ estimatedTotal: number }>({
-      systemPrompt:
-        "Return a realistic market average total cost (single integer) for this event item based on location and guest count. Return ONLY valid JSON: {\"estimatedTotal\": number}.",
-      userPrompt: `Item: ${params.itemName} (${params.category}) for ${params.guests} guests in ${params.location}. Currency: ${params.currency}.`,
+      systemPrompt: `Return a realistic market average total cost (single integer in ${params.currency}) for this event item scaled sensibly to a total event budget of ${params.currency} ${params.totalBudget} for ${params.guests} guests. Do NOT exceed ${safeCap}. Return ONLY valid JSON: {"estimatedTotal": number}.`,
+      userPrompt: `Item: ${params.itemName} (${params.category}) for ${params.guests} guests in ${params.location}. Total event budget: ${params.currency} ${params.totalBudget}.`,
       temperature: 0.2,
     });
     const num = Math.round(Number(data.estimatedTotal) || 0);
-    return num > 0 ? num : 5000;
+    if (num > 0) {
+      return Math.min(num, safeCap);
+    }
   } catch {
-    return 5000;
+    // Fallback proportional calculation
   }
+  return Math.max(1000, Math.round(params.totalBudget * 0.18));
 }
 
 export async function resolveVendorsForItems(params: {
   items: VendorIntakeItem[];
   location: string;
   guests: number;
+  totalBudget?: number;
   currency: CurrencyCode;
 }): Promise<VendorCategoryResult[]> {
   const symbol = params.currency === "INR" ? "₹" : "$";
+  const budgetCap = Math.max(5000, Number(params.totalBudget) || 50000);
 
   const resolveSingle = async (
     item: VendorIntakeItem
@@ -185,8 +313,10 @@ export async function resolveVendorsForItems(params: {
       };
     }
 
-    const query = `${item.itemName} rental or service near ${params.location} price`;
-    const { hits, provider } = await runRealWebSearch(query);
+    const { hits, provider } = await runRealWebSearch(
+      item.itemName,
+      params.location
+    );
 
     if (hits.length === 0) {
       const avg = await estimateAverageCost({
@@ -194,6 +324,7 @@ export async function resolveVendorsForItems(params: {
         category: item.category,
         location: params.location,
         guests: params.guests,
+        totalBudget: budgetCap,
         currency: params.currency,
       });
       return {
@@ -203,17 +334,17 @@ export async function resolveVendorsForItems(params: {
         mode: "web-search",
         estimatedAverage: avg,
         suggestions: [],
-        searchNote: `Web search returned no listings near ${params.location}. Using editable market average estimate (${symbol}${avg.toLocaleString("en-IN")}).`,
+        searchNote: `No listings returned near ${params.location}. Editable average estimate: ${symbol}${avg.toLocaleString("en-IN")}.`,
       };
     }
 
-    const systemPrompt = `You extract real vendor options from web search results ONLY.
+    const systemPrompt = `You extract real vendor options from search results ONLY.
 STRICT RULES:
 1. Pick 2 or 3 options ONLY from SEARCH_RESULTS. NEVER invent a vendor name or URL.
 2. "sourceUrl" MUST match one of the exact "url" strings in SEARCH_RESULTS.
-3. "priceRange": Extract a tight realistic price range ONLY if a price/rate appears in that result's title or snippet. If NO reliable price appears in that snippet, write: "price not found, please confirm with the vendor".
-4. Also provide "estimatedAverage" (single integer in ${params.currency}) representing a realistic total average for ${params.guests} guests in ${params.location} if no confirmed price is listed, so the user has an editable baseline.
-5. Set "isEstimate" to true if the price is approximate or unconfirmed.
+3. "priceRange": Extract a tight realistic price range ONLY if a price/rate appears in that result's title or snippet. If NO price appears in that snippet, write: "price not found, please confirm with the vendor".
+4. Also provide "estimatedAverage" (single integer in ${params.currency}) scaled sensibly to a total event budget of ${params.currency} ${budgetCap} for ${params.guests} guests in ${params.location}.
+5. Set "isEstimate" to true if the price is unconfirmed or approximate.
 
 Return ONLY valid JSON:
 {
@@ -229,7 +360,7 @@ Return ONLY valid JSON:
   ]
 }`;
 
-    const userPrompt = `Item: ${item.itemName} (${item.category}) for ${params.guests} guests near ${params.location} (${params.currency}).
+    const userPrompt = `Item: ${item.itemName} (${item.category}) for ${params.guests} guests near ${params.location} (Total budget: ${params.currency} ${budgetCap}).
 SEARCH_RESULTS (${provider}):
 ${hits
   .map(
@@ -287,16 +418,18 @@ ${hits
               isUserProvided: false,
             }));
 
-      const avg = Math.max(0, Math.round(Number(data.estimatedAverage) || 0));
+      const rawAvg = Math.max(0, Math.round(Number(data.estimatedAverage) || 0));
+      const cappedAvg =
+        rawAvg > 0 ? Math.min(rawAvg, Math.round(budgetCap * 0.7)) : undefined;
 
       return {
         itemId: item.id,
         itemName: item.itemName,
         category: item.category,
         mode: "web-search",
-        estimatedAverage: avg > 0 ? avg : undefined,
+        estimatedAverage: cappedAvg,
         suggestions: finalSuggestions,
-        searchNote: `Sourced via ${provider} search for ${params.location}`,
+        searchNote: `Sourced via ${provider} for ${params.location}`,
       };
     } catch {
       const avg = await estimateAverageCost({
@@ -304,6 +437,7 @@ ${hits
         category: item.category,
         location: params.location,
         guests: params.guests,
+        totalBudget: budgetCap,
         currency: params.currency,
       });
       return {
@@ -320,7 +454,7 @@ ${hits
           isEstimate: true,
           isUserProvided: false,
         })),
-        searchNote: `Sourced via ${provider} search for ${params.location}`,
+        searchNote: `Sourced via ${provider} for ${params.location}`,
       };
     }
   };

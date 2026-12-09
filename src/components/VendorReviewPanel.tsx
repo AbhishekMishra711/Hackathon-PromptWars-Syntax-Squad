@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { isSafeHttpUrl } from "@/lib/format";
+import { formatMoney, isSafeHttpUrl } from "@/lib/format";
 import type {
   CurrencyCode,
   VendorCategoryResult,
@@ -17,6 +17,34 @@ interface VendorReviewPanelProps {
   isBusy: boolean;
 }
 
+const CATEGORY_STRIPES = [
+  {
+    border: "border-l-amber-500",
+    bg: "bg-amber-50/35",
+    pill: "bg-amber-100/80 text-amber-900",
+  },
+  {
+    border: "border-l-[#1E4EEB]",
+    bg: "bg-blue-50/35",
+    pill: "bg-blue-100/80 text-[#1E4EEB]",
+  },
+  {
+    border: "border-l-teal-600",
+    bg: "bg-teal-50/35",
+    pill: "bg-teal-100/80 text-teal-800",
+  },
+  {
+    border: "border-l-indigo-500",
+    bg: "bg-indigo-50/35",
+    pill: "bg-indigo-100/80 text-indigo-800",
+  },
+  {
+    border: "border-l-emerald-600",
+    bg: "bg-emerald-50/35",
+    pill: "bg-emerald-100/80 text-emerald-800",
+  },
+];
+
 export function VendorReviewPanel({
   results,
   location,
@@ -25,7 +53,6 @@ export function VendorReviewPanel({
   onBackToIntake,
   isBusy,
 }: VendorReviewPanelProps) {
-  // Track which categories the user has explicitly confirmed
   const [confirmedMap, setConfirmedMap] = useState<
     Record<string, VendorCategoryResult>
   >(() => {
@@ -38,25 +65,51 @@ export function VendorReviewPanel({
     return init;
   });
 
+  const [estimateOverrides, setEstimateOverrides] = useState<
+    Record<string, number>
+  >(() => {
+    const map: Record<string, number> = {};
+    for (const r of results) {
+      if (r.estimatedAverage !== undefined) {
+        map[r.itemId] = r.estimatedAverage;
+      }
+    }
+    return map;
+  });
+
   const [customDrafts, setCustomDrafts] = useState<
     Record<string, { name: string; price: string }>
   >({});
 
   const allConfirmed = results.every((r) => Boolean(confirmedMap[r.itemId]));
 
+  const withEstimateOverride = (cat: VendorCategoryResult): VendorCategoryResult => {
+    const est = estimateOverrides[cat.itemId];
+    return est !== undefined ? { ...cat, estimatedAverage: est } : cat;
+  };
+
   const selectSuggestionAndMaybeProceed = (
     cat: VendorCategoryResult,
     chosen: VendorSuggestion
   ) => {
     const updated: VendorCategoryResult = {
-      ...cat,
+      ...withEstimateOverride(cat),
       mode: "web-search",
       suggestions: [chosen],
     };
     const nextMap = { ...confirmedMap, [cat.itemId]: updated };
     setConfirmedMap(nextMap);
 
-    // If every category is now confirmed, proceed straight to building the plan
+    if (results.every((r) => Boolean(nextMap[r.itemId]))) {
+      onConfirmAll(results.map((r) => nextMap[r.itemId]));
+    }
+  };
+
+  const confirmEstimateAndMaybeProceed = (cat: VendorCategoryResult) => {
+    const updated = withEstimateOverride(cat);
+    const nextMap = { ...confirmedMap, [cat.itemId]: updated };
+    setConfirmedMap(nextMap);
+
     if (results.every((r) => Boolean(nextMap[r.itemId]))) {
       onConfirmAll(results.map((r) => nextMap[r.itemId]));
     }
@@ -68,13 +121,12 @@ export function VendorReviewPanel({
     if (!cleanName) return;
 
     const priceNum = Number(draft.price) || 0;
-    const symbol = currency === "INR" ? "₹" : "$";
     const updated: VendorCategoryResult = {
       itemId: cat.itemId,
       itemName: cat.itemName,
       category: cat.category,
       mode: "user-vendor",
-      estimatedAverage: priceNum > 0 ? priceNum : cat.estimatedAverage,
+      estimatedAverage: priceNum > 0 ? priceNum : estimateOverrides[cat.itemId],
       suggestions: [
         {
           vendorName: cleanName,
@@ -82,7 +134,7 @@ export function VendorReviewPanel({
           sourceTitle: "Specified by organizer",
           priceRange:
             priceNum > 0
-              ? `${symbol}${priceNum.toLocaleString("en-IN")} (your entry)`
+              ? `${formatMoney(priceNum, currency)} (your entry)`
               : "price not found, please confirm with the vendor",
           isEstimate: priceNum <= 0,
           isUserProvided: true,
@@ -99,7 +151,9 @@ export function VendorReviewPanel({
   };
 
   const proceedWithRemainingDefaults = () => {
-    const finalized = results.map((cat) => confirmedMap[cat.itemId] ?? cat);
+    const finalized = results.map(
+      (cat) => confirmedMap[cat.itemId] ?? withEstimateOverride(cat)
+    );
     onConfirmAll(finalized);
   };
 
@@ -107,39 +161,45 @@ export function VendorReviewPanel({
     <div className="mx-auto w-full max-w-3xl animate-fade-slide rounded-2xl border border-slate-200 bg-white p-6">
       <div className="border-b border-slate-100 pb-4">
         <h2 className="text-lg font-semibold text-[#0F1E3D]">
-          Search results near {location}
+          Vendor options near {location}
         </h2>
         <p className="mt-0.5 text-xs text-slate-500">
-          Review what the search found. Click Continue under the option you want
-          to use, or enter your own vendor below.
+          Review the options found below. Click Continue under the one you want,
+          adjust an estimate, or enter your own vendor.
         </p>
       </div>
 
-      <div className="mt-4 max-h-[56vh] space-y-5 overflow-y-auto pr-1">
-        {results.map((cat) => {
+      <div className="mt-4 max-h-[56vh] space-y-4 overflow-y-auto pr-1">
+        {results.map((cat, catIdx) => {
           const confirmed = confirmedMap[cat.itemId];
           const draft = customDrafts[cat.itemId] || { name: "", price: "" };
+          const stripe = CATEGORY_STRIPES[catIdx % CATEGORY_STRIPES.length];
+          const estVal = estimateOverrides[cat.itemId];
 
           return (
             <div
               key={cat.itemId}
-              className="rounded-xl border border-slate-200 bg-slate-50/70 p-4"
+              className={`rounded-xl border border-slate-200 border-l-4 ${stripe.border} ${stripe.bg} p-4`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-semibold text-[#0F1E3D]">
                     {cat.itemName}
                   </span>
-                  <span className="ml-2 text-xs text-slate-500">
-                    ({cat.category})
+                  <span
+                    className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${stripe.pill}`}
+                  >
+                    {cat.category}
                   </span>
                 </div>
+
                 {confirmed ? (
-                  <span className="rounded-md bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
-                    Selected: {confirmed.suggestions[0]?.vendorName || "Confirmed"}
+                  <span className="rounded-md bg-emerald-100/80 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
+                    Selected:{" "}
+                    {confirmed.suggestions[0]?.vendorName || "Estimated baseline"}
                   </span>
                 ) : (
-                  <span className="rounded-md bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-[#1E4EEB]">
+                  <span className="rounded-md bg-white px-2.5 py-0.5 text-xs font-medium text-slate-600 border border-slate-200">
                     Choose an option
                   </span>
                 )}
@@ -159,30 +219,56 @@ export function VendorReviewPanel({
               ) : (
                 <>
                   {cat.suggestions.length === 0 ? (
-                    <p className="mt-2.5 rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-600">
-                      {cat.searchNote ||
-                        "No listings found in search results. Enter your own vendor below or continue with the estimated baseline."}
-                    </p>
+                    <div className="mt-2.5 rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-600">
+                      <p>{cat.searchNote}</p>
+                      {estVal !== undefined && (
+                        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                          <label className="text-[11px] font-medium text-slate-600">
+                            Editable estimate ({currency}):
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            value={estVal}
+                            onChange={(e) =>
+                              setEstimateOverrides((p) => ({
+                                ...p,
+                                [cat.itemId]: Math.max(0, Number(e.target.value)),
+                              }))
+                            }
+                            className="w-28 rounded-lg border border-slate-300 px-2 py-1 font-mono text-xs text-[#0F1E3D] focus:border-[#1E4EEB] focus:outline-none"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => confirmEstimateAndMaybeProceed(cat)}
+                            className="rounded-lg bg-[#1E4EEB] px-3 py-1 text-xs font-medium text-white hover:bg-[#173DC2]"
+                          >
+                            Continue
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   ) : (
                     <div className="mt-3 space-y-2.5">
                       {cat.suggestions.map((s, idx) => {
                         const isChosen =
-                          confirmed?.suggestions[0]?.vendorName === s.vendorName &&
+                          confirmed?.suggestions[0]?.vendorName ===
+                            s.vendorName &&
                           confirmed?.suggestions[0]?.sourceUrl === s.sourceUrl;
                         return (
                           <div
                             key={idx}
                             className={`rounded-xl border p-3.5 text-xs transition ${
                               isChosen
-                                ? "border-[#1E4EEB] bg-blue-50/40"
-                                : "border-slate-200 bg-white"
+                                ? "border-[#1E4EEB] bg-white"
+                                : "border-slate-200 bg-white hover:border-slate-300"
                             }`}
                           >
                             <div className="flex flex-wrap items-baseline justify-between gap-2">
                               <span className="text-sm font-semibold text-[#0F1E3D]">
                                 {s.vendorName}
                               </span>
-                              <span className="font-mono text-xs text-[#0F1E3D]">
+                              <span className="font-mono text-xs font-medium text-[#0F1E3D]">
                                 {s.priceRange}
                                 {s.isEstimate && (
                                   <span className="ml-1.5 rounded bg-amber-50 px-1.5 py-0.5 font-sans text-[10px] font-medium text-amber-800">
@@ -203,7 +289,7 @@ export function VendorReviewPanel({
                               </a>
                             )}
 
-                            <div className="mt-2.5">
+                            <div className="mt-2.5 flex flex-wrap items-center gap-2">
                               <button
                                 type="button"
                                 disabled={isBusy}
