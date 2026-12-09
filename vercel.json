@@ -1,0 +1,7 @@
+{
+  "functions": {
+    "api/py_validate.py": {
+      "includeFiles": "python/**"
+    }
+  }
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { formatMoney } from "@/lib/format";
 import { computePlanDiff } from "@/lib/plan-diff";
 import type {
   AgentLogEntry,
@@ -23,11 +24,6 @@ interface AgentPipelinePanelProps {
   budgetLimit: number;
   currency: CurrencyCode;
   showDiffSection?: boolean;
-}
-
-function formatMoney(amount: number, currency: CurrencyCode) {
-  const symbol = currency === "INR" ? "₹" : "$";
-  return `${symbol}${amount.toLocaleString("en-IN")}`;
 }
 
 function AnimatedCounter({
@@ -117,6 +113,7 @@ function ReasoningAccordion({ entry }: { entry: AgentLogEntry }) {
     <div className="mt-2">
       <button
         type="button"
+        aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-[11px] text-slate-600 transition hover:border-[#1E4EEB] hover:text-[#1E4EEB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/30"
       >
@@ -182,6 +179,7 @@ export function DiffAndIssuesBlock({
 
         <button
           type="button"
+          aria-expanded={expanded}
           onClick={() => setExpanded((v) => !v)}
           className="text-xs font-medium text-[#1E4EEB] hover:underline focus-visible:outline-none"
         >
@@ -402,7 +400,7 @@ export function AgentPipelinePanel({
           </span>
         </div>
 
-        <ol className="mt-3 space-y-2.5">
+        <ol aria-live="polite" className="mt-3 space-y-2.5">
           {logs.map((entry, idx) => (
             <li
               key={entry.id}

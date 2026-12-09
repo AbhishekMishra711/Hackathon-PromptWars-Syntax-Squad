@@ -369,6 +369,7 @@ export function EventBriefForm({
         <div className="rounded-xl border border-slate-200 bg-slate-50/70">
           <button
             type="button"
+            aria-expanded={showAdditional}
             onClick={() => setShowAdditional((prev) => !prev)}
             className="flex w-full items-center justify-between px-3.5 py-2.5 text-left text-xs font-medium text-[#0F1E3D] transition hover:bg-slate-100/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/30"
           >
@@ -712,7 +713,10 @@ export function EventBriefForm({
         </div>
 
         {errorMsg && (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+          <div
+            role="alert"
+            className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700"
+          >
             {errorMsg}
           </div>
         )}

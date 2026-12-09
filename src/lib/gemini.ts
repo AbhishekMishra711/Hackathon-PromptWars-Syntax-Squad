@@ -50,6 +50,7 @@ export async function callGeminiJson<T>({
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(18000),
           body: JSON.stringify({
             systemInstruction: {
               parts: [{ text: systemPrompt }],
@@ -70,7 +71,7 @@ export async function callGeminiJson<T>({
 
       if (!res.ok) {
         const errBody = await res.text();
-        lastError = `${model} (${res.status}): ${errBody.slice(0, 240)}`;
+        lastError = `${model} (${res.status}): ${errBody.slice(0, 240).replace(/key=[^&\s]+/gi, "key=REDACTED")}`;
         // Retry on 404, 429, 500, 503 with next model candidate
         if ([404, 429, 500, 503].includes(res.status)) {
           continue;
@@ -92,7 +93,8 @@ export async function callGeminiJson<T>({
       const parsed = JSON.parse(stripJsonFences(textPart)) as T;
       return { data: parsed, modelUsed: model };
     } catch (err) {
-      lastError = err instanceof Error ? err.message : String(err);
+      const rawMsg = err instanceof Error ? err.message : String(err);
+      lastError = rawMsg.replace(/key=[^&\s]+/gi, "key=REDACTED");
     }
   }
 

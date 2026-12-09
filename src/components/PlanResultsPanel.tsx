@@ -5,7 +5,7 @@ import {
   AgentPipelinePanel,
   DiffAndIssuesBlock,
 } from "@/components/AgentPipelinePanel";
-import { exportPlanAsDocx, exportPlanAsPdf } from "@/lib/exporters";
+import { formatMoney, isSafeHttpUrl } from "@/lib/format";
 import type {
   AgentLogEntry,
   AgentName,
@@ -60,11 +60,6 @@ const SEGMENT_COLORS = [
   "#0F1E3D", // Navy
   "#94A3B8", // Cool Gray
 ];
-
-function formatMoney(amount: number, currency: EventInput["currency"]) {
-  const symbol = currency === "INR" ? "₹" : "$";
-  return `${symbol}${amount.toLocaleString("en-IN")}`;
-}
 
 function basisPill(basis: PriceBasis) {
   switch (basis) {
@@ -205,6 +200,7 @@ export function PlanResultsPanel({
                   key={item.id}
                   type="button"
                   disabled={disabled}
+                  aria-current={active ? "page" : undefined}
                   onClick={() => onChangeSection(item.id)}
                   className={`flex shrink-0 items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/30 disabled:opacity-40 ${
                     active
@@ -234,6 +230,7 @@ export function PlanResultsPanel({
             <div className="relative">
               <button
                 type="button"
+                aria-expanded={exportOpen}
                 onClick={() => setExportOpen((v) => !v)}
                 className="flex w-full items-center justify-between rounded-lg bg-[#1E4EEB] px-3 py-2 text-xs font-medium text-white transition hover:bg-[#173DC2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/40"
               >
@@ -245,9 +242,12 @@ export function PlanResultsPanel({
                 <div className="mt-1 rounded-lg border border-slate-200 bg-white p-1 text-xs">
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
                       setExportOpen(false);
-                      void exportPlanAsDocx(input, plan, vendors);
+                      const { exportPlanAsDocx } = await import(
+                        "@/lib/exporters"
+                      );
+                      await exportPlanAsDocx(input, plan, vendors);
                     }}
                     className="block w-full rounded-md px-2.5 py-1.5 text-left text-[#0F1E3D] transition hover:bg-blue-50 hover:text-[#1E4EEB]"
                   >
@@ -255,9 +255,12 @@ export function PlanResultsPanel({
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
+                    onClick={async () => {
                       setExportOpen(false);
-                      void exportPlanAsPdf(input, plan, vendors);
+                      const { exportPlanAsPdf } = await import(
+                        "@/lib/exporters"
+                      );
+                      await exportPlanAsPdf(input, plan, vendors);
                     }}
                     className="block w-full rounded-md px-2.5 py-1.5 text-left text-[#0F1E3D] transition hover:bg-blue-50 hover:text-[#1E4EEB]"
                   >
@@ -344,6 +347,7 @@ export function PlanResultsPanel({
             <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
               <button
                 type="button"
+                aria-expanded={showBriefDetails}
                 onClick={() => setShowBriefDetails((v) => !v)}
                 className="flex w-full items-center justify-between text-left text-xs font-semibold text-[#0F1E3D]"
               >
@@ -812,11 +816,11 @@ export function PlanResultsPanel({
                               </span>
                             </div>
 
-                            {v.sourceUrl ? (
+                            {v.sourceUrl && isSafeHttpUrl(v.sourceUrl) ? (
                               <a
                                 href={v.sourceUrl}
                                 target="_blank"
-                                rel="noreferrer"
+                                rel="noopener noreferrer"
                                 className="mt-1 inline-block break-all text-[11px] text-[#1E4EEB] hover:underline"
                               >
                                 {v.sourceTitle || v.sourceUrl}

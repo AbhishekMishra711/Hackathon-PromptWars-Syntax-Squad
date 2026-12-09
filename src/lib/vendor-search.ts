@@ -1,3 +1,4 @@
+import { isSafeHttpUrl } from "@/lib/format";
 import { callGeminiJson } from "@/lib/gemini";
 import type {
   CurrencyCode,
@@ -47,6 +48,7 @@ async function searchWithTavily(query: string): Promise<RawSearchHit[]> {
   const res = await fetch("https://api.tavily.com/search", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
+    signal: AbortSignal.timeout(8000),
     body: JSON.stringify({
       api_key: apiKey,
       query,
@@ -59,7 +61,7 @@ async function searchWithTavily(query: string): Promise<RawSearchHit[]> {
     results?: Array<{ title?: string; url?: string; content?: string }>;
   };
   return (data.results || [])
-    .filter((r) => r.url && r.title)
+    .filter((r) => r.url && r.title && isSafeHttpUrl(String(r.url)))
     .map((r) => ({
       title: String(r.title).trim(),
       url: String(r.url).trim(),
@@ -71,6 +73,7 @@ async function searchWithDuckDuckGo(query: string): Promise<RawSearchHit[]> {
   const res = await fetch(
     `https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`,
     {
+      signal: AbortSignal.timeout(8000),
       headers: {
         "User-Agent":
           "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
@@ -97,7 +100,7 @@ async function searchWithDuckDuckGo(query: string): Promise<RawSearchHit[]> {
     const url = extractRealUrl(linkMatches[i][1]);
     const title = decodeHtml(linkMatches[i][2]);
     const snippet = snippetMatches[i] ? decodeHtml(snippetMatches[i][1]) : "";
-    if (url.startsWith("http") && title) {
+    if (isSafeHttpUrl(url) && title) {
       hits.push({ title, url, snippet });
     }
   }
@@ -153,13 +156,14 @@ export async function resolveVendorsForItems(params: {
   guests: number;
   currency: CurrencyCode;
 }): Promise<VendorCategoryResult[]> {
-  const results: VendorCategoryResult[] = [];
   const symbol = params.currency === "INR" ? "₹" : "$";
 
-  for (const item of params.items) {
+  const resolveSingle = async (
+    item: VendorIntakeItem
+  ): Promise<VendorCategoryResult> => {
     if (item.hasOwnVendor && item.ownVendorName.trim()) {
       const priceNum = Number(item.ownVendorPrice) || 0;
-      results.push({
+      return {
         itemId: item.id,
         itemName: item.itemName,
         category: item.category,
@@ -178,8 +182,7 @@ export async function resolveVendorsForItems(params: {
             isUserProvided: true,
           },
         ],
-      });
-      continue;
+      };
     }
 
     const query = `${item.itemName} rental or service near ${params.location} price`;
@@ -193,7 +196,7 @@ export async function resolveVendorsForItems(params: {
         guests: params.guests,
         currency: params.currency,
       });
-      results.push({
+      return {
         itemId: item.id,
         itemName: item.itemName,
         category: item.category,
@@ -201,8 +204,7 @@ export async function resolveVendorsForItems(params: {
         estimatedAverage: avg,
         suggestions: [],
         searchNote: `Web search returned no listings near ${params.location}. Using editable market average estimate (${symbol}${avg.toLocaleString("en-IN")}).`,
-      });
-      continue;
+      };
     }
 
     const systemPrompt = `You extract real vendor options from web search results ONLY.
@@ -254,7 +256,13 @@ ${hits
 
       const allowedUrls = new Set(hits.map((h) => h.url));
       const cleanSuggestions: VendorSuggestion[] = (data.suggestions || [])
-        .filter((s) => s && s.vendorName && allowedUrls.has(s.sourceUrl))
+        .filter(
+          (s) =>
+            s &&
+            s.vendorName &&
+            allowedUrls.has(s.sourceUrl) &&
+            isSafeHttpUrl(s.sourceUrl)
+        )
         .slice(0, 3)
         .map((s) => ({
           vendorName: s.vendorName.trim(),
@@ -281,7 +289,7 @@ ${hits
 
       const avg = Math.max(0, Math.round(Number(data.estimatedAverage) || 0));
 
-      results.push({
+      return {
         itemId: item.id,
         itemName: item.itemName,
         category: item.category,
@@ -289,7 +297,7 @@ ${hits
         estimatedAverage: avg > 0 ? avg : undefined,
         suggestions: finalSuggestions,
         searchNote: `Sourced via ${provider} search for ${params.location}`,
-      });
+      };
     } catch {
       const avg = await estimateAverageCost({
         itemName: item.itemName,
@@ -298,7 +306,7 @@ ${hits
         guests: params.guests,
         currency: params.currency,
       });
-      results.push({
+      return {
         itemId: item.id,
         itemName: item.itemName,
         category: item.category,
@@ -313,9 +321,9 @@ ${hits
           isUserProvided: false,
         })),
         searchNote: `Sourced via ${provider} search for ${params.location}`,
-      });
+      };
     }
-  }
+  };
 
-  return results;
+  return Promise.all(params.items.map(resolveSingle));
 }

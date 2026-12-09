@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { runDevilsAdvocateAgent } from "@/lib/agents";
 import type { AuditIssue, EventInput, EventPlan } from "@/types/planner";
 
+export const maxDuration = 60;
+
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as {
