@@ -21,12 +21,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL ||
-      (process.env.VERCEL_URL
-        ? `https://${process.env.VERCEL_URL}`
-        : "https://eventwise-ai-xi.vercel.app")
-  ),
+  metadataBase: new URL("https://eventwise-ai-xi.vercel.app"),
   title: {
     default: "Eventwise | Plan, check and finalize your event",
     template: "%s | Eventwise",
