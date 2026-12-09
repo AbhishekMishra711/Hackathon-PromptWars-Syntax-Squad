@@ -362,23 +362,32 @@ export async function resolveVendorsForItems(params: {
     item: VendorIntakeItem
   ): Promise<VendorCategoryResult> => {
     if (item.hasOwnVendor && item.ownVendorName.trim()) {
-      const priceNum = Number(item.ownVendorPrice) || 0;
+      const rawPrice = item.ownVendorPrice;
+      const hasExplicitPrice =
+        rawPrice !== "" &&
+        rawPrice !== null &&
+        rawPrice !== undefined &&
+        Number.isFinite(Number(rawPrice)) &&
+        Number(rawPrice) >= 0;
+      const priceNum = hasExplicitPrice ? Math.round(Number(rawPrice)) : 0;
+
       return {
         itemId: item.id,
         itemName: item.itemName,
         category: item.category,
         mode: "user-vendor",
-        estimatedAverage: priceNum > 0 ? priceNum : undefined,
+        estimatedAverage: hasExplicitPrice ? priceNum : undefined,
         suggestions: [
           {
             vendorName: item.ownVendorName.trim(),
             sourceUrl: "",
             sourceTitle: "Provided by organizer",
-            priceRange:
-              priceNum > 0
-                ? `${symbol}${priceNum.toLocaleString("en-IN")} (confirmed quote)`
-                : "price not found, please confirm with the vendor",
-            isEstimate: false,
+            priceRange: hasExplicitPrice
+              ? priceNum === 0
+                ? `${symbol}0 (in-house / no extra cost)`
+                : `${symbol}${priceNum.toLocaleString("en-IN")} (confirmed quote)`
+              : "price not entered, please confirm with the vendor",
+            isEstimate: !hasExplicitPrice,
             isUserProvided: true,
           },
         ],

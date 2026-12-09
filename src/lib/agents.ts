@@ -126,9 +126,9 @@ export async function runWorkhorseAgent(
 CRITICAL RULES:
 1. Total of all "allocatedAmount" in budgetSplit MUST be <= ${input.budget} (${input.currency}) and MUST include a Contingency Buffer category around ${input.contingencyPercent}%.
 2. Vendor Pricing Grounding:
-   - If the organizer provided their own vendor and quoted price ("user-vendor"), use that exact vendor name and quoted price in budgetSplit and set "priceBasis": "user-quote".
-   - If a searched vendor provided a reliable price range in web search ("web-search" with a price), keep your allocation consistent with that sourced range and set "priceBasis": "sourced".
-   - If a category has NO confirmed quote and NO reliable sourced price (e.g. "price not found, please confirm with the vendor" or contingency/misc), you MUST set "priceBasis": "estimate" and clearly mention "estimate" in rationale.
+   - If the organizer provided their own vendor and quoted price ("USER VENDOR"), use that exact vendor name and exact quoted price (including 0 if "in-house / no extra cost"!) in budgetSplit and set "priceBasis": "user-quote". NEVER replace a 0 in-house quote with an AI estimate.
+   - If a web-searched vendor provided a non-estimate price directly from a source ("isEstimate: false"), keep your allocation consistent with that sourced range and set "priceBasis": "sourced".
+   - If a vendor entry uses an estimated average ("isEstimate: true") OR a category has no confirmed quote (like Contingency Buffer), you MUST set "priceBasis": "estimate" (NOT "sourced").
 3. Schedule MUST use 24-hour "HH:MM" startTime and endTime aligned with ${input.startTime}-${input.endTime} (setup just before, wrap-up right after), in chronological order with ZERO overlaps.
 4. Checklist must have 8-12 practical items across "Pre-Event", "Day-Of", and "Post-Event" reflecting parking, security (${input.securityNeeded ? "yes" : "no"}), volunteers (${input.volunteersCount}), accessibility (${input.accessibilityNeeds}), AV (${input.avAndLivestream}), and vendor confirmations.
 5. On revision rounds (v2+), fix every flagged issue AND trim any unnecessary overspend or inflated category where realistic, so the organizer saves money without hurting quality. List every fix or savings clearly in "changesApplied".
@@ -169,11 +169,15 @@ Return ONLY valid JSON:
               return `- ${vr.itemName} (${vr.category}): USER VENDOR -> ${v?.vendorName}, Quote: ${v?.priceRange}`;
             }
             const opts = vr.suggestions
-              .map((s) => `${s.vendorName} [${s.priceRange}]`)
+              .map(
+                (s) =>
+                  `${s.vendorName} [${s.priceRange}${s.isEstimate ? ", estimate" : ""}]`
+              )
               .join("; ");
-            const avgHint = vr.estimatedAverage
-              ? ` | Baseline market average estimate: ${input.currency} ${vr.estimatedAverage}`
-              : "";
+            const avgHint =
+              vr.estimatedAverage !== undefined
+                ? ` | Market average estimate: ${input.currency} ${vr.estimatedAverage}`
+                : "";
             return `- ${vr.itemName} (${vr.category}): WEB SEARCH -> ${opts || "No listings found"}${avgHint}`;
           })
           .join("\n")
@@ -211,10 +215,36 @@ ${mastermind.tasks.map((t, i) => `${i + 1}. [${t.category}] ${t.title}: ${t.inst
   const budgetSplit = Array.isArray(data.budgetSplit)
     ? data.budgetSplit.map((b, i) => {
         const amt = Math.max(0, Math.round(Number(b.allocatedAmount) || 0));
-        const basis: PriceBasis =
+        const catLower = (b.category || "").toLowerCase();
+        const matchedVendor = vendorResults.find(
+          (vr) =>
+            catLower.includes(vr.category.toLowerCase()) ||
+            vr.category.toLowerCase().includes(catLower) ||
+            catLower.includes(vr.itemName.toLowerCase()) ||
+            vr.itemName.toLowerCase().includes(catLower)
+        );
+
+        let basis: PriceBasis =
           b.priceBasis === "user-quote" || b.priceBasis === "sourced"
             ? b.priceBasis
             : "estimate";
+
+        if (matchedVendor) {
+          if (matchedVendor.mode === "user-vendor") {
+            basis = matchedVendor.suggestions[0]?.isEstimate
+              ? "estimate"
+              : "user-quote";
+          } else {
+            const firstSugg = matchedVendor.suggestions[0];
+            if (!firstSugg || firstSugg.isEstimate) {
+              basis = "estimate";
+            }
+          }
+        }
+        if (/buffer|contingency|emergency|reserve/i.test(catLower)) {
+          basis = "estimate";
+        }
+
         return {
           id: b.id || `bud-${i + 1}`,
           category: b.category || `Category ${i + 1}`,

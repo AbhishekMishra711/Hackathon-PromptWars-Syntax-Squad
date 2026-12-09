@@ -139,7 +139,7 @@ export function VendorIntakePanel({
                         e.target.value === "" ? "" : Number(e.target.value),
                     })
                   }
-                  placeholder={`Price (${currency})`}
+                  placeholder={`Price (${currency}, 0 if in-house)`}
                   className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-[#0F1E3D] focus:border-[#1E4EEB] focus:outline-none focus:ring-2 focus:ring-[#1E4EEB]/20"
                 />
               </div>

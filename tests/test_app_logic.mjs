@@ -55,3 +55,9 @@ test("vendor search filters out login pages and Google Photos URLs", () => {
   assert.match(src, /\/login/);
   assert.match(src, /isRelevantVendorHit/);
 });
+
+test("in-house vendor with explicit 0 price is treated as zero cost, not missing", () => {
+  const src = fs.readFileSync(path.join(ROOT, "src/lib/vendor-search.ts"), "utf8");
+  assert.match(src, /in-house \/ no extra cost/);
+  assert.match(src, /hasExplicitPrice/);
+});
