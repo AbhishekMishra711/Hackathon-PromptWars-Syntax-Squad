@@ -4,22 +4,22 @@ import { useEffect, useState } from "react";
 
 const SLIDES = [
   {
-    id: "schedule",
-    label: "Timeline & Run-Sheet",
+    id: "planner",
+    label: "Run-Sheet Planner",
     src: "/hero-eventwise.svg",
-    alt: "Eventwise schedule timeline and verification overview",
+    alt: "Eventwise schedule timeline, budget split, and verification overview",
   },
   {
-    id: "vendors",
-    label: "Local Vendors & Quotes",
-    src: "/hero-vendors.svg",
-    alt: "Eventwise local vendor discovery and quote matching",
+    id: "venue",
+    label: "Venue & Stage",
+    src: "/hero-venue.webp",
+    alt: "Bright modern auditorium venue with white seating and blue-amber stage lighting",
   },
   {
-    id: "budget",
-    label: "Budget Check & Export",
-    src: "/hero-budget.svg",
-    alt: "Eventwise budget verification and Word/PDF export",
+    id: "team",
+    label: "Team & Setup",
+    src: "/hero-team.webp",
+    alt: "Event organizing team reviewing checklist beside catering and audio mixer",
   },
 ];
 
@@ -42,17 +42,18 @@ export function HeroShowcase() {
       onMouseLeave={() => setPaused(false)}
     >
       {/* Layered Stacked Card Deck */}
-      <div className="relative h-[230px] w-full max-w-[380px] sm:h-[265px]">
+      <div className="relative h-[235px] w-full max-w-[390px] sm:h-[270px]">
         {SLIDES.map((slide, idx) => {
           const offset = (idx - activeIdx + SLIDES.length) % SLIDES.length;
 
-          let transformCls = "translate-x-0 translate-y-0 scale-100 z-30 opacity-100";
+          let transformCls =
+            "translate-x-0 translate-y-0 scale-100 z-30 opacity-100";
           if (offset === 1) {
             transformCls =
-              "translate-x-4 translate-y-2.5 scale-[0.94] z-20 opacity-70 pointer-events-none";
+              "translate-x-4 translate-y-2.5 scale-[0.94] z-20 opacity-75 pointer-events-none";
           } else if (offset === 2) {
             transformCls =
-              "translate-x-8 translate-y-5 scale-[0.88] z-10 opacity-40 pointer-events-none";
+              "translate-x-8 translate-y-5 scale-[0.88] z-10 opacity-45 pointer-events-none";
           }
 
           return (
