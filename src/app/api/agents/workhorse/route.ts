@@ -5,6 +5,7 @@ import type {
   EventInput,
   EventPlan,
   MastermindOutput,
+  VendorCategoryResult,
 } from "@/types/planner";
 
 export async function POST(request: Request) {
@@ -12,6 +13,7 @@ export async function POST(request: Request) {
     const body = (await request.json()) as {
       input?: EventInput;
       mastermind?: MastermindOutput;
+      vendorResults?: VendorCategoryResult[];
       revisionContext?: {
         previousPlan: EventPlan;
         critique: DevilsAdvocateOutput;
@@ -21,7 +23,7 @@ export async function POST(request: Request) {
 
     if (!body?.input || !body?.mastermind) {
       return NextResponse.json(
-        { error: "Missing input or mastermind strategy payload." },
+        { error: "Missing input or mastermind payload." },
         { status: 400 }
       );
     }
@@ -29,6 +31,7 @@ export async function POST(request: Request) {
     const result = await runWorkhorseAgent(
       body.input,
       body.mastermind,
+      Array.isArray(body.vendorResults) ? body.vendorResults : [],
       body.revisionContext
     );
     return NextResponse.json(result);

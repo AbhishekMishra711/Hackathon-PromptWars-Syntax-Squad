@@ -11,13 +11,17 @@ export async function POST(request: Request) {
       !input ||
       !input.eventType?.trim() ||
       !input.date?.trim() ||
+      !input.location?.trim() ||
       !input.budget ||
       input.budget <= 0 ||
       !input.guests ||
       input.guests <= 0
     ) {
       return NextResponse.json(
-        { error: "Please provide valid eventType, date, budget, and guests." },
+        {
+          error:
+            "Please provide valid eventType, date, location, budget, and guests.",
+        },
         { status: 400 }
       );
     }

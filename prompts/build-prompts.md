@@ -59,3 +59,20 @@ Listen, that folder should contain my prompts, not yours.
 ```text
 Make the UI simple and clean. Light or neutral theme, one accent color, no gradients, glows or badges. Remove fake scores (X/100). The Devil's Advocate should show only a list of concrete issues (what's wrong, what the fix is). Keep agent messages to 1-2 lines. Remove buzzwords. Verify budget sum and schedule overlaps in Python code, not with the LLM. Final output tabs: Schedule, Budget (table), Checklist.
 ```
+
+## Prompt 13
+```text
+Redesign the UI as a printed event run-sheet, like an event manager's clipboard. Warm off-white background (#F6F3EC), near-black text (#1A1A1A), deep vermilion accent (#D9481C), thin 1px borders, no shadows/gradients/glow, Fraunces + DM Sans + JetBrains Mono fonts, vertical agent thread, v1 to v2 diff with concrete issues, and Python budget/overlap checks.
+```
+
+## Prompt 14
+```text
+Improve the app keeping the warm editorial look:
+1. More input fields (location as a main field, plus collapsible Additional Options with visible preset defaults).
+2. Real vendor intake and real web search (ask if user has a vendor + price first; otherwise run real web search near event location showing vendor name, source link, tight price range or "price not found, please confirm with the vendor", and label estimates as "estimate").
+3. No fake results anywhere; verify budget totals and schedule overlaps in plain code.
+4. Claude/Gemini-style Thinking... -> Thought for X seconds blocks expanding to real reasoning steps.
+5. Fixed-viewport layout without page scrolling, plus controlled muted supporting colors (sage green, ochre, slate blue).
+6. Results workspace with left sidebar navigation: Overview, Schedule, Budget, Checklist, Vendors, Agent Log, plus Back & Edit Brief button.
+7. Export button with Word (.docx) and PDF (.pdf).
+```
