@@ -68,6 +68,7 @@ export interface VendorCategoryResult {
   itemName: string;
   category: string;
   mode: "user-vendor" | "web-search";
+  estimatedAverage?: number;
   suggestions: VendorSuggestion[];
   searchNote?: string;
 }

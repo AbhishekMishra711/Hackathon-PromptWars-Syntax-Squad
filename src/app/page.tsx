@@ -1,12 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { AgentPipelinePanel } from "@/components/AgentPipelinePanel";
 import {
   DEFAULT_PRESETS,
   EventBriefForm,
 } from "@/components/EventBriefForm";
-import { PlanResultsPanel } from "@/components/PlanResultsPanel";
+import {
+  PlanResultsPanel,
+  type WorkspaceSection,
+} from "@/components/PlanResultsPanel";
 import { VendorIntakePanel } from "@/components/VendorIntakePanel";
 import type {
   AgentLogEntry,
@@ -20,6 +22,8 @@ import type {
   VendorIntakeItem,
 } from "@/types/planner";
 
+type AppStage = "landing" | "form" | "vendors" | "results";
+
 function nowMonoTime() {
   return new Date().toLocaleTimeString("en-GB", {
     hour12: false,
@@ -30,8 +34,8 @@ function nowMonoTime() {
 }
 
 export default function HomePage() {
+  const [stage, setStage] = useState<AppStage>("landing");
   const [input, setInput] = useState<EventInput>(DEFAULT_PRESETS[0].data);
-  const [viewMode, setViewMode] = useState<"planning" | "results">("planning");
   const [isBusy, setIsBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -51,6 +55,8 @@ export default function HomePage() {
   const [plans, setPlans] = useState<EventPlan[]>([]);
   const [critiques, setCritiques] = useState<DevilsAdvocateOutput[]>([]);
   const [selectedVersionIndex, setSelectedVersionIndex] = useState(0);
+  const [activeSection, setActiveSection] =
+    useState<WorkspaceSection>("overview");
 
   const pushLog = (entry: Omit<AgentLogEntry, "id" | "timestamp">) => {
     setLogs((prev) => [
@@ -94,12 +100,10 @@ export default function HomePage() {
     }
   }
 
-  // Step 1: Mastermind analyzes brief and identifies rental/vendor items
-  const handleStartPlanning = async (e: React.FormEvent) => {
-    e.preventDefault();
+  // Step 1: Mastermind analyzes brief, form disappears cleanly into Step 2 (Vendor Intake)
+  const handleSubmitBrief = async () => {
     setErrorMsg(null);
     setIsBusy(true);
-    setViewMode("planning");
     setLogs([]);
     setMastermind(null);
     setVendorIntake(null);
@@ -113,7 +117,7 @@ export default function HomePage() {
       setActiveAgent({
         name: "Mastermind",
         role: "Planner",
-        message: "Reviewing event brief, constraints, and required rentals...",
+        message: "Breaking down tasks and listing required rentals...",
         startedAt: t0,
       });
 
@@ -147,7 +151,7 @@ export default function HomePage() {
                 id: "rent-catering",
                 itemName: "Catering & Refreshments",
                 category: "Catering",
-                reason: "Food and beverages for guests.",
+                reason: "Food and drinks for guests.",
                 hasOwnVendor: false,
                 ownVendorName: "",
                 ownVendorPrice: "",
@@ -156,7 +160,7 @@ export default function HomePage() {
                 id: "rent-av",
                 itemName: "Sound & AV Equipment",
                 category: "AV & Sound",
-                reason: "Audio and presentation setup.",
+                reason: "Audio and presentation gear.",
                 hasOwnVendor: false,
                 ownVendorName: "",
                 ownVendorPrice: "",
@@ -164,20 +168,10 @@ export default function HomePage() {
             ];
 
       setVendorIntake(rentals);
-      pushLog({
-        agent: "Workhorse",
-        role: "Builder",
-        message: `Identified ${rentals.length} rental/vendor items. Confirm whether you have your own vendors or want a search near ${input.location}.`,
-      });
+      setStage("vendors");
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Planning failed.";
+      const msg = err instanceof Error ? err.message : "Could not analyze brief.";
       setErrorMsg(msg);
-      pushLog({
-        agent: "System",
-        role: "Run-Sheet",
-        flagged: true,
-        message: msg,
-      });
     } finally {
       setActiveAgent(null);
       setIsBusy(false);
@@ -195,23 +189,24 @@ export default function HomePage() {
     );
   };
 
-  // Step 2: Search missing vendors, run Workhorse v1 -> Devil's Advocate R1 -> Workhorse v2 -> Devil's Advocate R2
+  // Step 2 -> 3: Search vendors + Dynamic revision loop (no hardcoded 2-round limit)
   const handleConfirmVendorsAndBuild = async () => {
     if (!mastermind || !vendorIntake) return;
     setErrorMsg(null);
     setIsBusy(true);
 
     try {
-      // 2a. Vendor search for any "Search near location" items
       const searchCount = vendorIntake.filter((v) => !v.hasOwnVendor).length;
       const tSearch = Date.now();
+      setStage("results");
+      setActiveSection("view-run");
       setActiveAgent({
         name: "Workhorse",
         role: "Builder",
         message:
           searchCount > 0
             ? `Searching real vendors for ${searchCount} item(s) near ${input.location}...`
-            : "Recording your confirmed vendor quotes...",
+            : "Recording your vendor quotes...",
         startedAt: tSearch,
       });
 
@@ -228,154 +223,104 @@ export default function HomePage() {
       setVendors(resolvedVendors);
       setVendorIntake(null);
 
-      // 2b. Workhorse v1
-      const tWh1 = Date.now();
-      setActiveAgent({
-        name: "Workhorse",
-        role: "Builder",
-        message: "Drafting the schedule, budget table, and checklist...",
-        startedAt: tWh1,
-      });
+      // Dynamic multi-round loop governed by Devil's Advocate approval
+      const maxSafetyRounds = 4;
+      let round = 1;
+      let previousPlan: EventPlan | null = null;
+      let previousCritique: DevilsAdvocateOutput | null = null;
+      let shouldContinue = true;
 
-      const wh1Res = await postJson<{ output: EventPlan }>(
-        "/api/agents/workhorse",
-        {
-          input,
-          mastermind,
-          vendorResults: resolvedVendors,
-        }
-      );
-
-      let currentPlan = wh1Res.output;
-      setPlans([currentPlan]);
-      setSelectedVersionIndex(0);
-      pushLog({
-        agent: "Workhorse",
-        role: "Builder",
-        round: 1,
-        durationSeconds: (Date.now() - tSearch) / 1000,
-        reasoningSteps: currentPlan.reasoningSteps,
-        message: currentPlan.summary,
-      });
-
-      // 2c. Devil's Advocate Round 1 (max 2 rounds)
-      const tDa1 = Date.now();
-      setActiveAgent({
-        name: "Devil's Advocate",
-        role: "Reviewer",
-        message: "Checking budget sums, schedule overlaps, and logistics...",
-        startedAt: tDa1,
-      });
-
-      const pyIssues1 = await runOptionalVercelPythonCheck(input, currentPlan);
-      const da1Res = await postJson<{ output: DevilsAdvocateOutput }>(
-        "/api/agents/devils-advocate",
-        {
-          input,
-          plan: currentPlan,
-          round: 1,
-          pythonIssues: pyIssues1,
-        }
-      );
-
-      const firstCritique = da1Res.output;
-      setCritiques([firstCritique]);
-
-      if (firstCritique.sendBackToWorkhorse) {
-        pushLog({
-          agent: "Devil's Advocate",
-          role: "Reviewer",
-          round: 1,
-          flagged: true,
-          durationSeconds: (Date.now() - tDa1) / 1000,
-          reasoningSteps: firstCritique.reasoningSteps,
-          message: `Found ${firstCritique.issues.length} issue(s) and sent the draft back to Workhorse.`,
-        });
-
-        // 2d. Workhorse v2
-        const tWh2 = Date.now();
+      while (shouldContinue && round <= maxSafetyRounds) {
+        const tWork = round === 1 ? tSearch : Date.now();
         setActiveAgent({
           name: "Workhorse",
           role: "Builder",
-          message: "Revising the run-sheet to fix the flagged issues...",
-          startedAt: tWh2,
+          message:
+            round === 1
+              ? "Drafting the schedule, budget table, and checklist..."
+              : `Revising draft v${round} to resolve flagged issues and trim extra spend...`,
+          startedAt: tWork,
         });
 
-        const wh2Res = await postJson<{ output: EventPlan }>(
-          "/api/agents/workhorse",
-          {
-            input,
-            mastermind,
-            vendorResults: resolvedVendors,
-            revisionContext: {
-              previousPlan: currentPlan,
-              critique: firstCritique,
-              version: 2,
-            },
-          }
-        );
+        const whRes: { output: EventPlan } = await postJson<{
+          output: EventPlan;
+        }>("/api/agents/workhorse", {
+          input,
+          mastermind,
+          vendorResults: resolvedVendors,
+          revisionContext:
+            previousPlan && previousCritique
+              ? {
+                  previousPlan,
+                  critique: previousCritique,
+                  version: round,
+                }
+              : undefined,
+        });
 
-        currentPlan = wh2Res.output;
-        setPlans((prev) => [...prev, currentPlan]);
-        setSelectedVersionIndex(1);
+        const currentPlan: EventPlan = whRes.output;
+        previousPlan = currentPlan;
+        setPlans((prev) => {
+          const next = [...prev, currentPlan];
+          setSelectedVersionIndex(next.length - 1);
+          return next;
+        });
+
         pushLog({
           agent: "Workhorse",
           role: "Builder",
-          round: 2,
-          durationSeconds: (Date.now() - tWh2) / 1000,
+          round,
+          durationSeconds: (Date.now() - tWork) / 1000,
           reasoningSteps: currentPlan.reasoningSteps,
           message: currentPlan.summary,
         });
 
-        // 2e. Devil's Advocate Round 2
-        const tDa2 = Date.now();
+        const tDa = Date.now();
         setActiveAgent({
           name: "Devil's Advocate",
           role: "Reviewer",
-          message: "Verifying the revised schedule and budget...",
-          startedAt: tDa2,
+          message: `Checking Round ${round} budget totals, overlaps, and logistics...`,
+          startedAt: tDa,
         });
 
-        const pyIssues2 = await runOptionalVercelPythonCheck(input, currentPlan);
-        const da2Res = await postJson<{ output: DevilsAdvocateOutput }>(
+        const pyIssues = await runOptionalVercelPythonCheck(input, currentPlan);
+        const daRes = await postJson<{ output: DevilsAdvocateOutput }>(
           "/api/agents/devils-advocate",
           {
             input,
             plan: currentPlan,
-            round: 2,
-            pythonIssues: pyIssues2,
+            round,
+            pythonIssues: pyIssues,
           }
         );
 
-        const secondCritique = da2Res.output;
-        setCritiques((prev) => [...prev, secondCritique]);
+        const critique = daRes.output;
+        previousCritique = critique;
+        setCritiques((prev) => [...prev, critique]);
+
         pushLog({
           agent: "Devil's Advocate",
           role: "Reviewer",
-          round: 2,
-          flagged: !secondCritique.approved,
-          durationSeconds: (Date.now() - tDa2) / 1000,
-          reasoningSteps: secondCritique.reasoningSteps,
-          message: secondCritique.revisionBrief,
+          round,
+          flagged: critique.sendBackToWorkhorse,
+          durationSeconds: (Date.now() - tDa) / 1000,
+          reasoningSteps: critique.reasoningSteps,
+          message: critique.sendBackToWorkhorse
+            ? `Flagged ${critique.issues.length} issue(s) and sent back for Round ${round + 1}.`
+            : critique.revisionBrief,
         });
-      } else {
-        pushLog({
-          agent: "Devil's Advocate",
-          role: "Reviewer",
-          round: 1,
-          durationSeconds: (Date.now() - tDa1) / 1000,
-          reasoningSteps: firstCritique.reasoningSteps,
-          message: firstCritique.revisionBrief,
-        });
+
+        shouldContinue = critique.sendBackToWorkhorse && !critique.approved;
+        round += 1;
       }
 
-      setViewMode("results");
+      setActiveSection("overview");
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Build failed.";
+      const msg = err instanceof Error ? err.message : "Could not build plan.";
       setErrorMsg(msg);
       pushLog({
         agent: "System",
-        role: "Run-Sheet",
+        role: "Eventwise",
         flagged: true,
         message: msg,
       });
@@ -402,169 +347,256 @@ export default function HomePage() {
     );
   };
 
+  const handleUpdateBudgetAmount = (
+    planIdx: number,
+    budgetItemId: string,
+    newAmount: number
+  ) => {
+    setPlans((prev) =>
+      prev.map((plan, idx) => {
+        if (idx !== planIdx) return plan;
+        const nextSplit = plan.budgetSplit.map((b) =>
+          b.id === budgetItemId
+            ? {
+                ...b,
+                allocatedAmount: newAmount,
+                percentage:
+                  input.budget > 0
+                    ? Math.round((newAmount / input.budget) * 1000) / 10
+                    : 0,
+              }
+            : b
+        );
+        const nextTotal = nextSplit.reduce(
+          (sum, b) => sum + b.allocatedAmount,
+          0
+        );
+        return {
+          ...plan,
+          budgetSplit: nextSplit,
+          totalAllocated: nextTotal,
+        };
+      })
+    );
+  };
+
+  const handleUpdateVendorEstimate = (itemId: string, newAmount: number) => {
+    const targetVendor = vendors.find((v) => v.itemId === itemId);
+    setVendors((prev) =>
+      prev.map((v) =>
+        v.itemId === itemId ? { ...v, estimatedAverage: newAmount } : v
+      )
+    );
+    if (!targetVendor || plans.length === 0) return;
+
+    const currentPlan = plans[selectedVersionIndex];
+    if (!currentPlan) return;
+    const matchedBudget = currentPlan.budgetSplit.find((b) =>
+      b.category.toLowerCase().includes(targetVendor.category.toLowerCase()) ||
+      targetVendor.category.toLowerCase().includes(b.category.toLowerCase())
+    );
+    if (matchedBudget) {
+      handleUpdateBudgetAmount(selectedVersionIndex, matchedBudget.id, newAmount);
+    }
+  };
+
+  const startWithPreset = (presetData: EventInput) => {
+    setInput(presetData);
+    setErrorMsg(null);
+    setStage("form");
+  };
+
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-[#F6F3EC] text-[#1A1A1A]">
-      {/* Fixed Header */}
-      <header className="shrink-0 border-b border-[#D8D1C3] bg-[#F6F3EC]">
-        <div className="mx-auto flex max-w-7xl items-baseline justify-between gap-4 px-5 py-3">
-          <div className="flex flex-wrap items-baseline gap-3">
-            <h1 className="font-serif text-xl font-medium tracking-tight text-[#1A1A1A]">
-              Event Run-Sheet
-            </h1>
-            <span className="text-xs text-[#5C574F]">
-              Mastermind · Workhorse · Devil&apos;s Advocate
+    <div className="flex h-screen flex-col overflow-hidden bg-[#F8FAFC] text-[#0F1E3D]">
+      {/* Header */}
+      <header className="shrink-0 border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3">
+          <button
+            type="button"
+            onClick={() => setStage("landing")}
+            className="flex items-center gap-2.5 rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/30"
+          >
+            <img
+              src="/eventwise-logo.svg"
+              alt="Eventwise logo"
+              className="h-8 w-8 rounded-lg"
+            />
+            <span className="text-lg font-bold tracking-tight text-[#0F1E3D]">
+              Eventwise
             </span>
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="font-mono text-xs text-[#5C574F]">
-              {input.location} · {input.date} · {input.guests} guests
-            </div>
-            {plans.length > 0 && viewMode === "planning" && (
+          </button>
+
+          <nav aria-label="Primary" className="flex items-center gap-3">
+            {plans.length > 0 && stage !== "results" && (
               <button
                 type="button"
-                onClick={() => setViewMode("results")}
-                className="rounded-[4px] border border-[#D8D1C3] bg-[#FBF9F4] px-2.5 py-1 text-xs font-medium text-[#1A1A1A] hover:border-[#1A1A1A]"
+                onClick={() => setStage("results")}
+                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-[#0F1E3D] transition hover:border-[#1E4EEB] hover:text-[#1E4EEB]"
               >
                 View Run-Sheet
               </button>
             )}
-          </div>
+            {stage === "landing" && (
+              <button
+                type="button"
+                onClick={() => setStage("form")}
+                className="rounded-lg bg-[#1E4EEB] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#173DC2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/40"
+              >
+                Plan an Event
+              </button>
+            )}
+          </nav>
         </div>
       </header>
 
-      {/* Main Viewport Area (no page scroll; panels scroll internally if needed) */}
-      <main className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 px-5 py-4">
-        {viewMode === "results" && plans.length > 0 ? (
-          <PlanResultsPanel
-            input={input}
-            plans={plans}
-            selectedVersionIndex={selectedVersionIndex}
-            onSelectVersion={setSelectedVersionIndex}
-            onToggleChecklist={handleToggleChecklist}
-            vendors={vendors}
-            critiques={critiques}
-            logs={logs}
-            activeAgent={activeAgent}
-            onEditBrief={() => setViewMode("planning")}
-          />
-        ) : (
-          <div className="grid min-h-0 w-full flex-1 grid-cols-1 gap-5 lg:grid-cols-[430px_1fr]">
-            {/* Left Fixed-Height Panel: Event Brief Form */}
-            <div className="min-h-0">
-              <EventBriefForm
-                input={input}
-                onChange={setInput}
-                onSubmit={handleStartPlanning}
-                isBusy={isBusy}
-                errorMsg={errorMsg}
-              />
-            </div>
+      {/* Main Content Area (fits viewport; panels scroll internally if needed) */}
+      <main className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col overflow-y-auto px-5 py-5">
+        {stage === "landing" && (
+          <div className="flex min-h-full flex-col justify-between gap-6">
+            {/* Hero Section */}
+            <section className="grid grid-cols-1 items-center gap-8 rounded-2xl border border-slate-200 bg-white p-6 sm:p-10 lg:grid-cols-[1.05fr_0.95fr]">
+              <div className="space-y-5">
+                <span className="inline-block rounded-md bg-blue-50 px-2.5 py-1 text-xs font-medium text-[#1E4EEB]">
+                  Event Planning Workspace
+                </span>
+                <h1 className="text-3xl font-bold tracking-tight text-[#0F1E3D] sm:text-4xl">
+                  Plan, check and finalize your event.
+                </h1>
+                <p className="max-w-lg text-sm leading-relaxed text-slate-600">
+                  Enter your brief once. Eventwise splits the work across three
+                  focused reviewers, sources real local vendors, verifies budget
+                  totals and timings in code, and exports a clean Word or PDF
+                  run-sheet.
+                </p>
 
-            {/* Right Fixed-Height Panel: Vendor Intake, Agent Activity, or Structured Overview Guide */}
-            <div className="min-h-0 space-y-4 overflow-y-auto pr-1">
-              {vendorIntake && (
-                <VendorIntakePanel
-                  items={vendorIntake}
-                  location={input.location}
-                  currency={input.currency}
-                  onUpdateItem={handleUpdateVendorItem}
-                  onConfirm={handleConfirmVendorsAndBuild}
-                  isBusy={isBusy}
-                />
-              )}
-
-              {(logs.length > 0 || activeAgent) ? (
-                <AgentPipelinePanel
-                  activeAgent={activeAgent}
-                  logs={logs}
-                  plans={plans}
-                  critiques={critiques}
-                  currency={input.currency}
-                  showDiffSection={true}
-                />
-              ) : (
-                <div className="flex h-full flex-col justify-between rounded-[6px] border border-[#D8D1C3] bg-[#FBF9F4] p-5">
-                  <div className="space-y-5">
-                    <div className="border-b border-[#D8D1C3] pb-3">
-                      <h2 className="font-serif text-lg font-medium text-[#1A1A1A]">
-                        How This Run-Sheet Is Built
-                      </h2>
-                      <p className="mt-1 text-xs text-[#5C574F]">
-                        Your brief goes through three focused passes before the
-                        final run-sheet opens.
-                      </p>
-                    </div>
-
-                    <div className="space-y-3 text-xs">
-                      <div className="rounded-[4px] border border-[#E2DDD1] border-l-2 border-l-[#3E5C76] bg-[#F6F3EC] p-3">
-                        <div className="font-medium text-[#1A1A1A]">
-                          1. Mastermind · Planner
-                        </div>
-                        <p className="mt-1 text-[#5C574F]">
-                          Breaks down the event parameters, calculates per-guest
-                          budget limits, and lists the items that need a vendor.
-                        </p>
-                      </div>
-
-                      <div className="rounded-[4px] border border-[#E2DDD1] border-l-2 border-l-[#4D7259] bg-[#F6F3EC] p-3">
-                        <div className="font-medium text-[#1A1A1A]">
-                          2. Workhorse · Builder
-                        </div>
-                        <p className="mt-1 text-[#5C574F]">
-                          Asks whether you already have vendors for each item,
-                          runs a real web search near your location for the
-                          rest, and builds the schedule, budget, and checklist.
-                        </p>
-                      </div>
-
-                      <div className="rounded-[4px] border border-[#E2DDD1] border-l-2 border-l-[#D9481C] bg-[#F6F3EC] p-3">
-                        <div className="font-medium text-[#1A1A1A]">
-                          3. Devil&apos;s Advocate · Reviewer
-                        </div>
-                        <p className="mt-1 text-[#5C574F]">
-                          Verifies budget totals and schedule overlaps in Python
-                          code, flags concrete logistics mistakes, and sends
-                          issues back to Workhorse to fix.
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 rounded-[4px] border border-[#E2DDD1] bg-[#F6F3EC] p-3 text-xs text-[#5C574F]">
-                    <div className="font-medium text-[#1A1A1A]">
-                      Current Brief Snapshot
-                    </div>
-                    <div className="mt-1.5 grid grid-cols-2 gap-x-4 gap-y-1">
-                      <div>
-                        Location:{" "}
-                        <span className="text-[#1A1A1A]">{input.location}</span>
-                      </div>
-                      <div>
-                        Window:{" "}
-                        <span className="font-mono text-[#1A1A1A]">
-                          {input.startTime}–{input.endTime}
-                        </span>
-                      </div>
-                      <div>
-                        Setting:{" "}
-                        <span className="text-[#1A1A1A]">
-                          {input.setting} ({input.venueBooked ? "booked" : "unbooked"})
-                        </span>
-                      </div>
-                      <div>
-                        Catering:{" "}
-                        <span className="text-[#1A1A1A]">
-                          {input.foodType} ({input.mealsNeeded.join(", ") || "none"})
-                        </span>
-                      </div>
-                    </div>
-                  </div>
+                <div className="flex flex-wrap items-center gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setStage("form")}
+                    className="rounded-xl bg-[#1E4EEB] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#173DC2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/40"
+                  >
+                    Start Planning
+                  </button>
+                  {DEFAULT_PRESETS.map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => startWithPreset(preset.data)}
+                      className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-medium text-slate-700 transition hover:border-[#1E4EEB] hover:bg-blue-50 hover:text-[#1E4EEB]"
+                    >
+                      Try {preset.label}
+                    </button>
+                  ))}
                 </div>
-              )}
-            </div>
+              </div>
+
+              <div className="flex justify-center">
+                <img
+                  src="/hero-eventwise.svg"
+                  alt="Eventwise schedule, budget, and checklist overview"
+                  className="w-full max-w-md rounded-xl border border-slate-100"
+                />
+              </div>
+            </section>
+
+            {/* Compact 3-Step Strip */}
+            <section className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <div className="rounded-xl border border-slate-200 bg-white p-4">
+                <div className="font-mono text-xs font-semibold text-[#1E4EEB]">
+                  01 · Brief
+                </div>
+                <div className="mt-1 text-sm font-semibold text-[#0F1E3D]">
+                  Set budget, guests &amp; venue
+                </div>
+                <p className="mt-1 text-xs text-slate-500">
+                  All assumptions and defaults stay visible before anything runs.
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-white p-4">
+                <div className="font-mono text-xs font-semibold text-amber-600">
+                  02 · Vendors
+                </div>
+                <div className="mt-1 text-sm font-semibold text-[#0F1E3D]">
+                  Use yours or search locally
+                </div>
+                <p className="mt-1 text-xs text-slate-500">
+                  Bring confirmed quotes or run real web searches with source
+                  links.
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-white p-4">
+                <div className="font-mono text-xs font-semibold text-emerald-700">
+                  03 · Verify &amp; Export
+                </div>
+                <div className="mt-1 text-sm font-semibold text-[#0F1E3D]">
+                  Catch flaws &amp; trim waste
+                </div>
+                <p className="mt-1 text-xs text-slate-500">
+                  Code validates sums and overlaps; export clean Word or PDF.
+                </p>
+              </div>
+            </section>
+          </div>
+        )}
+
+        {stage === "form" && (
+          <div className="my-auto py-2">
+            <EventBriefForm
+              input={input}
+              onChange={setInput}
+              onSubmit={handleSubmitBrief}
+              onBackToHome={() => setStage("landing")}
+              isBusy={isBusy}
+              errorMsg={errorMsg}
+            />
+          </div>
+        )}
+
+        {stage === "vendors" && vendorIntake && (
+          <div className="my-auto py-2">
+            <VendorIntakePanel
+              items={vendorIntake}
+              location={input.location}
+              currency={input.currency}
+              onUpdateItem={handleUpdateVendorItem}
+              onConfirm={handleConfirmVendorsAndBuild}
+              onBackToBrief={() => setStage("form")}
+              isBusy={isBusy}
+              errorMsg={errorMsg}
+            />
+          </div>
+        )}
+
+        {stage === "results" && (
+          <div className="flex min-h-0 flex-1">
+            <PlanResultsPanel
+              input={input}
+              plans={plans}
+              selectedVersionIndex={selectedVersionIndex}
+              onSelectVersion={setSelectedVersionIndex}
+              onToggleChecklist={handleToggleChecklist}
+              onUpdateBudgetAmount={handleUpdateBudgetAmount}
+              onUpdateVendorEstimate={handleUpdateVendorEstimate}
+              vendors={vendors}
+              critiques={critiques}
+              logs={logs}
+              activeAgent={activeAgent}
+              activeSection={activeSection}
+              onChangeSection={setActiveSection}
+              isBusy={isBusy}
+              onEditBrief={() => setStage("form")}
+            />
           </div>
         )}
       </main>
+
+      {/* Clean Small Footer */}
+      <footer className="shrink-0 border-t border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-2.5 text-xs text-slate-500">
+          <span className="font-semibold text-[#0F1E3D]">Eventwise</span>
+          <span>Built for PromptWars x Syntax Squad</span>
+        </div>
+      </footer>
     </div>
   );
 }

@@ -96,5 +96,10 @@ export async function callGeminiJson<T>({
     }
   }
 
-  throw new Error(`All Gemini models failed. Last error: ${lastError}`);
+  if (lastError.includes("429")) {
+    throw new Error(
+      "AI rate limit reached right now. Wait a few seconds and click retry."
+    );
+  }
+  throw new Error(`Could not reach the planner service (${lastError}).`);
 }

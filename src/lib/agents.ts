@@ -131,7 +131,8 @@ CRITICAL RULES:
    - If a category has NO confirmed quote and NO reliable sourced price (e.g. "price not found, please confirm with the vendor" or contingency/misc), you MUST set "priceBasis": "estimate" and clearly mention "estimate" in rationale.
 3. Schedule MUST use 24-hour "HH:MM" startTime and endTime aligned with ${input.startTime}-${input.endTime} (setup just before, wrap-up right after), in chronological order with ZERO overlaps.
 4. Checklist must have 8-12 practical items across "Pre-Event", "Day-Of", and "Post-Event" reflecting parking, security (${input.securityNeeded ? "yes" : "no"}), volunteers (${input.volunteersCount}), accessibility (${input.accessibilityNeeds}), AV (${input.avAndLivestream}), and vendor confirmations.
-5. Keep "summary" to 1-2 short plain sentences.
+5. On revision rounds (v2+), fix every flagged issue AND trim any unnecessary overspend or inflated category where realistic, so the organizer saves money without hurting quality. List every fix or savings clearly in "changesApplied".
+6. Keep "summary" to 1-2 short plain sentences.
 6. Provide 3-6 factual "reasoningSteps" showing what you considered, what vendor quotes/estimates you applied, and (if revising) what Devil's Advocate flagged and how you fixed it.
 
 Return ONLY valid JSON:
@@ -170,7 +171,10 @@ Return ONLY valid JSON:
             const opts = vr.suggestions
               .map((s) => `${s.vendorName} [${s.priceRange}]`)
               .join("; ");
-            return `- ${vr.itemName} (${vr.category}): WEB SEARCH -> ${opts || "No results; treat as estimate"}`;
+            const avgHint = vr.estimatedAverage
+              ? ` | Baseline market average estimate: ${input.currency} ${vr.estimatedAverage}`
+              : "";
+            return `- ${vr.itemName} (${vr.category}): WEB SEARCH -> ${opts || "No listings found"}${avgHint}`;
           })
           .join("\n")
       : "No vendor records provided; label unconfirmed allocations as estimate.";

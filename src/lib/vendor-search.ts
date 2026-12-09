@@ -109,13 +109,42 @@ async function runRealWebSearch(query: string): Promise<{
   provider: string;
 }> {
   if (process.env.TAVILY_API_KEY?.trim()) {
-    const tavilyHits = await searchWithTavily(query);
-    if (tavilyHits.length > 0) {
-      return { hits: tavilyHits, provider: "Tavily" };
+    try {
+      const tavilyHits = await searchWithTavily(query);
+      if (tavilyHits.length > 0) {
+        return { hits: tavilyHits, provider: "Tavily" };
+      }
+    } catch {
+      // Fall back to DuckDuckGo if Tavily fails
     }
   }
-  const ddgHits = await searchWithDuckDuckGo(query);
-  return { hits: ddgHits, provider: "DuckDuckGo" };
+  try {
+    const ddgHits = await searchWithDuckDuckGo(query);
+    return { hits: ddgHits, provider: "DuckDuckGo" };
+  } catch {
+    return { hits: [], provider: "None" };
+  }
+}
+
+async function estimateAverageCost(params: {
+  itemName: string;
+  category: string;
+  location: string;
+  guests: number;
+  currency: CurrencyCode;
+}): Promise<number> {
+  try {
+    const { data } = await callGeminiJson<{ estimatedTotal: number }>({
+      systemPrompt:
+        "Return a realistic market average total cost (single integer) for this event item based on location and guest count. Return ONLY valid JSON: {\"estimatedTotal\": number}.",
+      userPrompt: `Item: ${params.itemName} (${params.category}) for ${params.guests} guests in ${params.location}. Currency: ${params.currency}.`,
+      temperature: 0.2,
+    });
+    const num = Math.round(Number(data.estimatedTotal) || 0);
+    return num > 0 ? num : 5000;
+  } catch {
+    return 5000;
+  }
 }
 
 export async function resolveVendorsForItems(params: {
@@ -125,16 +154,17 @@ export async function resolveVendorsForItems(params: {
   currency: CurrencyCode;
 }): Promise<VendorCategoryResult[]> {
   const results: VendorCategoryResult[] = [];
+  const symbol = params.currency === "INR" ? "₹" : "$";
 
   for (const item of params.items) {
     if (item.hasOwnVendor && item.ownVendorName.trim()) {
       const priceNum = Number(item.ownVendorPrice) || 0;
-      const symbol = params.currency === "INR" ? "₹" : "$";
       results.push({
         itemId: item.id,
         itemName: item.itemName,
         category: item.category,
         mode: "user-vendor",
+        estimatedAverage: priceNum > 0 ? priceNum : undefined,
         suggestions: [
           {
             vendorName: item.ownVendorName.trim(),
@@ -152,35 +182,44 @@ export async function resolveVendorsForItems(params: {
       continue;
     }
 
-    // Real web search near event location
     const query = `${item.itemName} rental or service near ${params.location} price`;
     const { hits, provider } = await runRealWebSearch(query);
 
     if (hits.length === 0) {
+      const avg = await estimateAverageCost({
+        itemName: item.itemName,
+        category: item.category,
+        location: params.location,
+        guests: params.guests,
+        currency: params.currency,
+      });
       results.push({
         itemId: item.id,
         itemName: item.itemName,
         category: item.category,
         mode: "web-search",
+        estimatedAverage: avg,
         suggestions: [],
-        searchNote: `No web results returned for "${item.itemName}" near ${params.location}. Confirm local quotes manually.`,
+        searchNote: `Web search returned no listings near ${params.location}. Using editable market average estimate (${symbol}${avg.toLocaleString("en-IN")}).`,
       });
       continue;
     }
 
     const systemPrompt = `You extract real vendor options from web search results ONLY.
 STRICT RULES:
-1. Pick 2 or 3 options ONLY from the provided SEARCH_RESULTS list. NEVER invent a vendor name or URL.
+1. Pick 2 or 3 options ONLY from SEARCH_RESULTS. NEVER invent a vendor name or URL.
 2. "sourceUrl" MUST match one of the exact "url" strings in SEARCH_RESULTS.
-3. "priceRange": Copy or tighten ONLY a price/rate actually mentioned in that result's title or snippet (include unit like "per plate" or "per day" if stated). If NO reliable price appears in that result's title/snippet, you MUST write exactly: "price not found, please confirm with the vendor". NEVER invent or guess a price!
-4. Set "isEstimate" to true ONLY if the snippet gives an approximate/starting rate that needs confirming for ${params.guests} guests; otherwise false.
+3. "priceRange": Extract a tight realistic price range ONLY if a price/rate appears in that result's title or snippet. If NO reliable price appears in that snippet, write: "price not found, please confirm with the vendor".
+4. Also provide "estimatedAverage" (single integer in ${params.currency}) representing a realistic total average for ${params.guests} guests in ${params.location} if no confirmed price is listed, so the user has an editable baseline.
+5. Set "isEstimate" to true if the price is approximate or unconfirmed.
 
 Return ONLY valid JSON:
 {
+  "estimatedAverage": number,
   "suggestions": [
     {
       "vendorName": "string",
-      "sourceUrl": "string (exact url from SEARCH_RESULTS)",
+      "sourceUrl": "string",
       "sourceTitle": "string",
       "priceRange": "string",
       "isEstimate": boolean
@@ -188,7 +227,7 @@ Return ONLY valid JSON:
   ]
 }`;
 
-    const userPrompt = `Item needed: ${item.itemName} (${item.category}) for ${params.guests} guests near ${params.location} (${params.currency}).
+    const userPrompt = `Item: ${item.itemName} (${item.category}) for ${params.guests} guests near ${params.location} (${params.currency}).
 SEARCH_RESULTS (${provider}):
 ${hits
   .map(
@@ -199,6 +238,7 @@ ${hits
 
     try {
       const { data } = await callGeminiJson<{
+        estimatedAverage?: number;
         suggestions: Array<{
           vendorName: string;
           sourceUrl: string;
@@ -227,7 +267,6 @@ ${hits
           isUserProvided: false,
         }));
 
-      // If LLM dropped URLs or returned empty, ground directly from raw hits without inventing prices
       const finalSuggestions: VendorSuggestion[] =
         cleanSuggestions.length > 0
           ? cleanSuggestions
@@ -236,30 +275,41 @@ ${hits
               sourceUrl: h.url,
               sourceTitle: h.title,
               priceRange: "price not found, please confirm with the vendor",
-              isEstimate: false,
+              isEstimate: true,
               isUserProvided: false,
             }));
+
+      const avg = Math.max(0, Math.round(Number(data.estimatedAverage) || 0));
 
       results.push({
         itemId: item.id,
         itemName: item.itemName,
         category: item.category,
         mode: "web-search",
+        estimatedAverage: avg > 0 ? avg : undefined,
         suggestions: finalSuggestions,
         searchNote: `Sourced via ${provider} search for ${params.location}`,
       });
     } catch {
+      const avg = await estimateAverageCost({
+        itemName: item.itemName,
+        category: item.category,
+        location: params.location,
+        guests: params.guests,
+        currency: params.currency,
+      });
       results.push({
         itemId: item.id,
         itemName: item.itemName,
         category: item.category,
         mode: "web-search",
+        estimatedAverage: avg,
         suggestions: hits.slice(0, 2).map((h) => ({
           vendorName: h.title.split("|")[0].split("-")[0].trim() || h.title,
           sourceUrl: h.url,
           sourceTitle: h.title,
           priceRange: "price not found, please confirm with the vendor",
-          isEstimate: false,
+          isEstimate: true,
           isUserProvided: false,
         })),
         searchNote: `Sourced via ${provider} search for ${params.location}`,

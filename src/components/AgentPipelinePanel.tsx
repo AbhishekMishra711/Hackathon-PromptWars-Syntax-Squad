@@ -20,6 +20,7 @@ interface AgentPipelinePanelProps {
   logs: AgentLogEntry[];
   plans: EventPlan[];
   critiques: DevilsAdvocateOutput[];
+  budgetLimit: number;
   currency: CurrencyCode;
   showDiffSection?: boolean;
 }
@@ -27,6 +28,38 @@ interface AgentPipelinePanelProps {
 function formatMoney(amount: number, currency: CurrencyCode) {
   const symbol = currency === "INR" ? "₹" : "$";
   return `${symbol}${amount.toLocaleString("en-IN")}`;
+}
+
+function AnimatedCounter({
+  value,
+  currency,
+}: {
+  value: number;
+  currency: CurrencyCode;
+}) {
+  const [display, setDisplay] = useState(value);
+
+  useEffect(() => {
+    const start = display;
+    const diff = value - start;
+    if (diff === 0) return;
+    const duration = 450;
+    const startTime = performance.now();
+    let raf = 0;
+
+    const tick = (now: number) => {
+      const p = Math.min(1, (now - startTime) / duration);
+      const eased = 1 - Math.pow(1 - p, 3);
+      setDisplay(Math.round(start + diff * eased));
+      if (p < 1) {
+        raf = requestAnimationFrame(tick);
+      }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+
+  return <>{formatMoney(display, currency)}</>;
 }
 
 function LiveThinkingRow({
@@ -45,27 +78,29 @@ function LiveThinkingRow({
   }, [activeAgent.startedAt]);
 
   return (
-    <li className="animate-thread-entry border-l-2 border-[#3E5C76] pl-3.5">
+    <li className="animate-fade-slide rounded-xl border border-blue-200 bg-blue-50/50 p-3.5">
       <div className="flex items-baseline justify-between gap-2">
         <div className="text-sm">
-          <span className="font-medium text-[#1A1A1A]">
+          <span className="font-semibold text-[#0F1E3D]">
             {activeAgent.name}
           </span>
-          <span className="ml-2 text-xs text-[#5C574F]">
+          <span className="ml-2 text-xs text-slate-500">
             {activeAgent.role}
           </span>
         </div>
-        <span className="font-mono text-xs text-[#3E5C76]">
+        <span className="font-mono text-xs font-medium text-[#1E4EEB]">
           {elapsed.toFixed(1)}s
         </span>
       </div>
-      <div className="mt-1 flex items-center gap-2 text-xs font-medium text-[#3E5C76]">
+      <div className="mt-1 flex items-center gap-2 text-xs font-medium text-[#1E4EEB]">
         <span className="thinking-dots">Thinking</span>
-        <span className="font-normal text-[#5C574F]">{activeAgent.message}</span>
+        <span className="font-normal text-slate-600">
+          {activeAgent.message}
+        </span>
       </div>
-      <div className="mt-2 space-y-1.5">
-        <div className="skeleton-line h-2.5 w-3/4 rounded-[4px]" />
-        <div className="skeleton-line h-2.5 w-1/2 rounded-[4px]" />
+      <div className="mt-2.5 space-y-1.5">
+        <div className="skeleton-line h-2.5 w-3/4 rounded-md" />
+        <div className="skeleton-line h-2.5 w-1/2 rounded-md" />
       </div>
     </li>
   );
@@ -79,13 +114,13 @@ function ReasoningAccordion({ entry }: { entry: AgentLogEntry }) {
   }
 
   return (
-    <div className="mt-1.5">
+    <div className="mt-2">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex items-center gap-1.5 rounded-[4px] border border-[#E2DDD1] bg-[#F6F3EC] px-2 py-0.5 font-mono text-[11px] text-[#5C574F] hover:border-[#1A1A1A] hover:text-[#1A1A1A]"
+        className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-[11px] text-slate-600 transition hover:border-[#1E4EEB] hover:text-[#1E4EEB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/30"
       >
-        <span>{open ? "v" : ">"}</span>
+        <span>{open ? "▾" : "▸"}</span>
         <span>
           Thought for{" "}
           {entry.durationSeconds !== undefined
@@ -95,7 +130,7 @@ function ReasoningAccordion({ entry }: { entry: AgentLogEntry }) {
       </button>
 
       {open && (
-        <ul className="mt-2 list-disc space-y-1 rounded-[4px] border border-[#E2DDD1] bg-[#F6F3EC] py-2 pl-6 pr-3 text-xs text-[#3B3833]">
+        <ul className="mt-2 list-disc space-y-1 rounded-lg border border-slate-200 bg-slate-50 py-2.5 pl-6 pr-3 text-xs text-slate-700">
           {entry.reasoningSteps.map((step, i) => (
             <li key={i}>{step}</li>
           ))}
@@ -114,10 +149,13 @@ export function DiffAndIssuesBlock({
   critiques: DevilsAdvocateOutput[];
   currency: CurrencyCode;
 }) {
+  const [expanded, setExpanded] = useState(true);
   const firstCritique = critiques[0] ?? null;
   const latestCritique = critiques[critiques.length - 1] ?? null;
-  const hasRevision = plans.length >= 2 && firstCritique?.sendBackToWorkhorse;
-  const diff = hasRevision ? computePlanDiff(plans[0], plans[1]) : null;
+  const latestPlan = plans[plans.length - 1] ?? null;
+  const hasRevision = plans.length >= 2 && Boolean(firstCritique?.sendBackToWorkhorse);
+  const diff =
+    hasRevision && latestPlan ? computePlanDiff(plans[0], latestPlan) : null;
   const allIssues = critiques.flatMap((c) => c.issues);
 
   if (allIssues.length === 0 && !(diff && hasRevision)) {
@@ -125,157 +163,151 @@ export function DiffAndIssuesBlock({
   }
 
   return (
-    <div className="rounded-[6px] border border-[#D8D1C3] bg-[#FBF9F4] p-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#D8D1C3] pb-2.5">
-        <h3 className="font-serif text-base font-medium text-[#1A1A1A]">
-          Review &amp; Revisions (v1 → v2)
-        </h3>
-        <span
-          className={`rounded-[4px] px-2 py-0.5 text-[11px] font-medium ${
-            latestCritique?.approved
-              ? "bg-[#EBF2ED] text-[#4D7259]"
-              : "bg-[#FDF1ED] text-[#D9481C]"
-          }`}
+    <div className="rounded-xl border border-slate-200 bg-white p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2.5">
+          <h3 className="text-sm font-semibold text-[#0F1E3D]">
+            Review &amp; Revisions ({plans.length > 1 ? `v1 → v${plans.length}` : "v1"})
+          </h3>
+          <span
+            className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${
+              latestCritique?.approved
+                ? "bg-emerald-50 text-emerald-700"
+                : "bg-amber-50 text-amber-800"
+            }`}
+          >
+            {latestCritique?.approved ? "Approved" : `${allIssues.length} flagged`}
+          </span>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setExpanded((v) => !v)}
+          className="text-xs font-medium text-[#1E4EEB] hover:underline focus-visible:outline-none"
         >
-          {latestCritique?.approved ? "Fixed in v2" : "Open issues"}
-        </span>
+          {expanded ? "Hide details" : "Show details"}
+        </button>
       </div>
 
-      <div className="mt-3 grid grid-cols-1 gap-5 lg:grid-cols-[1.15fr_0.85fr]">
-        <div>
-          <div className="text-xs font-medium uppercase tracking-wider text-[#5C574F]">
-            Plan Changes (v1 → v2)
-          </div>
-          {!diff ? (
-            <p className="mt-2 text-xs text-[#5C574F]">
-              Waiting for revised plan (v2).
-            </p>
-          ) : (
-            <div className="mt-2 space-y-2.5 text-xs">
-              {diff.budgetChanges.map((b, i) => (
-                <div
-                  key={`b-${i}`}
-                  className="rounded-[4px] border border-[#E2DDD1] bg-[#F6F3EC] px-3 py-2"
-                >
-                  <span className="font-medium text-[#1A1A1A]">
-                    {b.category}:{" "}
-                  </span>
-                  {b.kind === "changed" && (
-                    <>
-                      <span className="font-mono text-[#5C574F] line-through">
-                        {formatMoney(b.oldAmount ?? 0, currency)}
-                      </span>{" "}
-                      <span className="rounded-[3px] bg-[#EFE5D2] px-1.5 py-0.5 font-mono font-medium text-[#1A1A1A]">
-                        {formatMoney(b.newAmount ?? 0, currency)}
-                      </span>
-                    </>
-                  )}
-                  {b.kind === "added" && (
-                    <span className="rounded-[3px] bg-[#EFE5D2] px-1.5 py-0.5 font-mono font-medium text-[#1A1A1A]">
-                      + {formatMoney(b.newAmount ?? 0, currency)}
-                    </span>
-                  )}
-                  {b.kind === "removed" && (
-                    <span className="font-mono text-[#5C574F] line-through">
-                      {formatMoney(b.oldAmount ?? 0, currency)} (removed)
-                    </span>
-                  )}
-                </div>
-              ))}
-
-              {diff.scheduleChanges.map((s, i) => (
-                <div
-                  key={`s-${i}`}
-                  className="rounded-[4px] border border-[#E2DDD1] bg-[#F6F3EC] px-3 py-2"
-                >
-                  {s.kind === "changed" && (
-                    <>
-                      <div className="font-medium text-[#1A1A1A]">
-                        {s.newTitle}
-                      </div>
-                      <div className="mt-0.5">
-                        <span className="font-mono text-[#5C574F] line-through">
-                          {s.oldTime}
-                        </span>{" "}
-                        <span className="rounded-[3px] bg-[#EFE5D2] px-1.5 py-0.5 font-mono font-medium text-[#1A1A1A]">
-                          {s.newTime}
-                        </span>
-                      </div>
-                    </>
-                  )}
-                  {s.kind === "added" && (
-                    <div>
-                      <span className="rounded-[3px] bg-[#EFE5D2] px-1.5 py-0.5 font-mono font-medium text-[#1A1A1A]">
-                        + {s.newTime}
-                      </span>{" "}
-                      <span className="font-medium text-[#1A1A1A]">
-                        {s.newTitle}
-                      </span>
-                    </div>
-                  )}
-                  {s.kind === "removed" && (
-                    <div className="text-[#5C574F] line-through">
-                      <span className="font-mono">{s.oldTime}</span>{" "}
-                      {s.oldTitle}
-                    </div>
-                  )}
-                </div>
-              ))}
-
-              {diff.checklistChanges.map((c, i) => (
-                <div
-                  key={`c-${i}`}
-                  className="rounded-[4px] border border-[#E2DDD1] bg-[#F6F3EC] px-3 py-1.5"
-                >
-                  {c.kind === "added" ? (
-                    <span className="rounded-[3px] bg-[#EFE5D2] px-1 py-0.5 text-[#1A1A1A]">
-                      + {c.task}
-                    </span>
-                  ) : (
-                    <span className="text-[#5C574F] line-through">
-                      {c.task}
-                    </span>
-                  )}
-                </div>
-              ))}
-
-              {diff.budgetChanges.length === 0 &&
-                diff.scheduleChanges.length === 0 &&
-                diff.checklistChanges.length === 0 &&
-                plans[1]?.changesApplied.map((chg, idx) => (
+      {expanded && (
+        <div className="mt-3 grid grid-cols-1 gap-5 border-t border-slate-100 pt-3 lg:grid-cols-2">
+          <div>
+            <div className="text-xs font-medium text-slate-500">
+              Changes made
+            </div>
+            {!diff ? (
+              <p className="mt-2 text-xs text-slate-500">
+                Waiting for revised plan...
+              </p>
+            ) : (
+              <div className="mt-2 space-y-2 text-xs">
+                {diff.budgetChanges.map((b, i) => (
                   <div
-                    key={`ca-${idx}`}
-                    className="rounded-[4px] border border-[#E2DDD1] bg-[#EFE5D2] px-3 py-2 text-[#1A1A1A]"
+                    key={`b-${i}`}
+                    className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"
                   >
-                    {chg}
+                    <span className="font-medium text-[#0F1E3D]">
+                      {b.category}:{" "}
+                    </span>
+                    {b.kind === "changed" && (
+                      <>
+                        <span className="font-mono text-slate-400 line-through">
+                          {formatMoney(b.oldAmount ?? 0, currency)}
+                        </span>{" "}
+                        <span className="rounded bg-amber-100 px-1.5 py-0.5 font-mono font-medium text-[#0F1E3D]">
+                          {formatMoney(b.newAmount ?? 0, currency)}
+                        </span>
+                      </>
+                    )}
+                    {b.kind === "added" && (
+                      <span className="rounded bg-emerald-100 px-1.5 py-0.5 font-mono font-medium text-emerald-800">
+                        + {formatMoney(b.newAmount ?? 0, currency)}
+                      </span>
+                    )}
+                    {b.kind === "removed" && (
+                      <span className="font-mono text-slate-400 line-through">
+                        {formatMoney(b.oldAmount ?? 0, currency)}
+                      </span>
+                    )}
                   </div>
                 ))}
-            </div>
-          )}
-        </div>
 
-        <div>
-          <div className="text-xs font-medium uppercase tracking-wider text-[#D9481C]">
-            Flagged Issues
+                {diff.scheduleChanges.map((s, i) => (
+                  <div
+                    key={`s-${i}`}
+                    className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"
+                  >
+                    {s.kind === "changed" && (
+                      <>
+                        <div className="font-medium text-[#0F1E3D]">
+                          {s.newTitle}
+                        </div>
+                        <div className="mt-0.5">
+                          <span className="font-mono text-slate-400 line-through">
+                            {s.oldTime}
+                          </span>{" "}
+                          <span className="rounded bg-blue-50 px-1.5 py-0.5 font-mono font-medium text-[#1E4EEB]">
+                            {s.newTime}
+                          </span>
+                        </div>
+                      </>
+                    )}
+                    {s.kind === "added" && (
+                      <div>
+                        <span className="rounded bg-emerald-100 px-1.5 py-0.5 font-mono font-medium text-emerald-800">
+                          + {s.newTime}
+                        </span>{" "}
+                        <span className="font-medium text-[#0F1E3D]">
+                          {s.newTitle}
+                        </span>
+                      </div>
+                    )}
+                    {s.kind === "removed" && (
+                      <div className="text-slate-400 line-through">
+                        <span className="font-mono">{s.oldTime}</span>{" "}
+                        {s.oldTitle}
+                      </div>
+                    )}
+                  </div>
+                ))}
+
+                {diff.budgetChanges.length === 0 &&
+                  diff.scheduleChanges.length === 0 &&
+                  latestPlan?.changesApplied.map((chg, idx) => (
+                    <div
+                      key={`ca-${idx}`}
+                      className="rounded-lg border border-slate-200 bg-amber-50/70 px-3 py-2 text-[#0F1E3D]"
+                    >
+                      {chg}
+                    </div>
+                  ))}
+              </div>
+            )}
           </div>
-          <ul className="mt-2 space-y-2">
-            {allIssues.map((issue, idx) => (
-              <li
-                key={`${issue.id}-${idx}`}
-                className="rounded-[4px] border border-[#E5C9BF] border-l-2 border-l-[#D9481C] bg-[#FDF7F5] p-2.5 text-xs"
-              >
-                <div className="font-medium text-[#1A1A1A]">
-                  {issue.problem}
-                </div>
-                <div className="mt-1 text-[#5C574F]">
-                  <span className="font-medium text-[#D9481C]">Fix:</span>{" "}
-                  {issue.fix}
-                </div>
-              </li>
-            ))}
-          </ul>
+
+          <div>
+            <div className="text-xs font-medium text-red-600">
+              Concrete Issues
+            </div>
+            <ul className="mt-2 space-y-2">
+              {allIssues.map((issue, idx) => (
+                <li
+                  key={`${issue.id}-${idx}`}
+                  className="rounded-lg border border-red-200 bg-red-50/50 p-2.5 text-xs"
+                >
+                  <div className="font-medium text-[#0F1E3D]">
+                    {issue.problem}
+                  </div>
+                  <div className="mt-1 text-slate-600">
+                    <span className="font-medium text-red-700">Fix:</span>{" "}
+                    {issue.fix}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
@@ -285,63 +317,129 @@ export function AgentPipelinePanel({
   logs,
   plans,
   critiques,
+  budgetLimit,
   currency,
   showDiffSection = true,
 }: AgentPipelinePanelProps) {
+  const firstPlan = plans[0] ?? null;
+  const latestPlan = plans[plans.length - 1] ?? null;
+  const currentSpend = latestPlan ? latestPlan.totalAllocated : 0;
+  const remaining = budgetLimit - currentSpend;
+  const savedVsV1 =
+    firstPlan && latestPlan && plans.length > 1
+      ? firstPlan.totalAllocated - latestPlan.totalAllocated
+      : 0;
+
   return (
     <div className="space-y-4">
-      <div className="rounded-[6px] border border-[#D8D1C3] bg-[#FBF9F4] p-4">
-        <div className="flex items-baseline justify-between border-b border-[#D8D1C3] pb-2.5">
-          <h2 className="font-serif text-base font-medium text-[#1A1A1A]">
-            Agent Activity
-          </h2>
-          <span className="font-mono text-xs text-[#5C574F]">
-            {logs.length > 0 ? `${logs.length} updates` : "Ready"}
+      {/* Live Dynamic Budget Tracker */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+          <div className="text-[11px] font-medium text-slate-500">
+            Total Budget
+          </div>
+          <div className="mt-1 font-mono text-base font-semibold text-[#0F1E3D]">
+            {formatMoney(budgetLimit, currency)}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+          <div className="text-[11px] font-medium text-slate-500">
+            Current Spend
+          </div>
+          <div
+            className={`mt-1 font-mono text-base font-semibold ${
+              currentSpend > budgetLimit ? "text-red-600" : "text-[#1E4EEB]"
+            }`}
+          >
+            {latestPlan ? (
+              <AnimatedCounter value={currentSpend} currency={currency} />
+            ) : (
+              "—"
+            )}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+          <div className="text-[11px] font-medium text-slate-500">
+            Money Left
+          </div>
+          <div
+            className={`mt-1 font-mono text-base font-semibold ${
+              remaining < 0 ? "text-red-600" : "text-emerald-700"
+            }`}
+          >
+            {latestPlan ? (
+              <AnimatedCounter value={remaining} currency={currency} />
+            ) : (
+              "—"
+            )}
+          </div>
+        </div>
+
+        <div className="rounded-xl border border-slate-200 bg-white p-3.5">
+          <div className="text-[11px] font-medium text-slate-500">
+            {savedVsV1 > 0 ? "Saved vs v1" : "Drafts"}
+          </div>
+          <div className="mt-1 font-mono text-base font-semibold text-emerald-700">
+            {savedVsV1 > 0 ? (
+              <>
+                +<AnimatedCounter value={savedVsV1} currency={currency} />
+              </>
+            ) : (
+              `v${Math.max(1, plans.length)}`
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Concise Agent Thread */}
+      <div className="rounded-xl border border-slate-200 bg-white p-4">
+        <div className="flex items-baseline justify-between border-b border-slate-100 pb-2.5">
+          <h3 className="text-sm font-semibold text-[#0F1E3D]">Agent Run</h3>
+          <span className="font-mono text-xs text-slate-500">
+            {logs.length} updates
           </span>
         </div>
 
-        {logs.length === 0 && !activeAgent ? (
-          <p className="mt-3 text-xs text-[#5C574F]">
-            Submit the brief on the left to start planning.
-          </p>
-        ) : (
-          <ol className="mt-3 space-y-3">
-            {logs.map((entry, idx) => (
-              <li
-                key={entry.id}
-                style={{ animationDelay: `${Math.min(idx * 45, 220)}ms` }}
-                className={`animate-thread-entry border-l-2 pl-3.5 ${
-                  entry.flagged ? "border-[#D9481C]" : "border-[#D8D1C3]"
-                }`}
-              >
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <div className="text-sm">
-                    <span className="font-medium text-[#1A1A1A]">
-                      {entry.agent}
-                    </span>
-                    <span className="ml-2 text-xs text-[#5C574F]">
-                      {entry.role}
-                      {entry.round ? ` · Round ${entry.round}` : ""}
-                    </span>
-                  </div>
-                  <span className="font-mono text-xs text-[#5C574F]">
-                    {entry.timestamp}
+        <ol className="mt-3 space-y-2.5">
+          {logs.map((entry, idx) => (
+            <li
+              key={entry.id}
+              style={{ animationDelay: `${Math.min(idx * 45, 220)}ms` }}
+              className={`animate-fade-slide rounded-xl border p-3 ${
+                entry.flagged
+                  ? "border-red-200 bg-red-50/30"
+                  : "border-slate-200 bg-white"
+              }`}
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <div className="text-sm">
+                  <span className="font-semibold text-[#0F1E3D]">
+                    {entry.agent}
+                  </span>
+                  <span className="ml-2 text-xs text-slate-500">
+                    {entry.role}
+                    {entry.round ? ` · Round ${entry.round}` : ""}
                   </span>
                 </div>
-                <p
-                  className={`mt-1 line-clamp-2 text-xs leading-relaxed ${
-                    entry.flagged ? "text-[#D9481C]" : "text-[#3B3833]"
-                  }`}
-                >
-                  {entry.message}
-                </p>
-                <ReasoningAccordion entry={entry} />
-              </li>
-            ))}
+                <span className="font-mono text-xs text-slate-400">
+                  {entry.timestamp}
+                </span>
+              </div>
+              <p
+                className={`mt-1 line-clamp-2 text-xs leading-relaxed ${
+                  entry.flagged ? "text-red-700" : "text-slate-600"
+                }`}
+              >
+                {entry.message}
+              </p>
+              <ReasoningAccordion entry={entry} />
+            </li>
+          ))}
 
-            {activeAgent && <LiveThinkingRow activeAgent={activeAgent} />}
-          </ol>
-        )}
+          {activeAgent && <LiveThinkingRow activeAgent={activeAgent} />}
+        </ol>
       </div>
 
       {showDiffSection && (

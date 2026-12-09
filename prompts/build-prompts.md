@@ -76,3 +76,11 @@ Improve the app keeping the warm editorial look:
 6. Results workspace with left sidebar navigation: Overview, Schedule, Budget, Checklist, Vendors, Agent Log, plus Back & Edit Brief button.
 7. Export button with Word (.docx) and PDF (.pdf).
 ```
+
+
+## Prompt 15
+```text
+Clean up all development leftovers and brand the app as Eventwise:
+- Disable Next.js devIndicators, add Eventwise favicon/apple-icon/OG image, proper metadata, custom 404 and error boundary, custom form validation, focus/hover polish, and clean footer ("Eventwise · Built for PromptWars x Syntax Squad").
+- Switch to a crisp white and royal-blue palette matching the attached Eventwise logo, softer modern font, landing page with hero visual, guided flow where the brief form disappears after submission, dynamic multi-round revision loop with live animated budget reduction/savings, editable estimates/budget amounts, progressive disclosure so screens stay uncluttered, and logo + concise tables inside Word and PDF exports.
+```

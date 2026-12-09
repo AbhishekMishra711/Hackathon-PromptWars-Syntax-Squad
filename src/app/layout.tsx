@@ -1,29 +1,52 @@
-import type { Metadata } from "next";
-import { DM_Sans, Fraunces, JetBrains_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
-const fraunces = Fraunces({
+const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-fraunces",
-});
-
-const dmSans = DM_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-dm-sans",
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-sans-app",
 });
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
   weight: ["400", "500"],
-  variable: "--font-jetbrains-mono",
+  variable: "--font-mono-app",
 });
 
+export const viewport: Viewport = {
+  themeColor: "#F8FAFC",
+  width: "device-width",
+  initialScale: 1,
+};
+
 export const metadata: Metadata = {
-  title: "Event Run-Sheet — Planner",
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL ||
+      (process.env.VERCEL_URL
+        ? `https://${process.env.VERCEL_URL}`
+        : "http://localhost:3000")
+  ),
+  title: {
+    default: "Eventwise | Plan, check and finalize your event",
+    template: "%s | Eventwise",
+  },
   description:
-    "Printed-style event run-sheet with schedule, budget split, and checklist reviewed by Mastermind, Workhorse, and Devil's Advocate.",
+    "Plan, check and finalize your event with a practical schedule, sourced vendor options, verified budget table, and print-ready exports.",
+  applicationName: "Eventwise",
+  openGraph: {
+    type: "website",
+    title: "Eventwise | Plan, check and finalize your event",
+    description:
+      "Build a practical event schedule, verified budget split, and checklist with real local vendor search and automated review.",
+    siteName: "Eventwise",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Eventwise | Plan, check and finalize your event",
+    description:
+      "Build a practical event schedule, verified budget split, and checklist with real local vendor search and automated review.",
+  },
 };
 
 export default function RootLayout({
@@ -34,9 +57,11 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${fraunces.variable} ${dmSans.variable} ${jetbrainsMono.variable}`}
+      className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}
     >
-      <body className="min-h-screen font-sans antialiased">{children}</body>
+      <body className="min-h-screen bg-[#F8FAFC] font-sans text-[#0F1E3D] antialiased">
+        {children}
+      </body>
     </html>
   );
 }

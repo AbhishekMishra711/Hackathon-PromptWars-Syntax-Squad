@@ -104,10 +104,15 @@ export const DEFAULT_PRESETS: Array<{ label: string; data: EventInput }> = [
 interface EventBriefFormProps {
   input: EventInput;
   onChange: (next: EventInput) => void;
-  onSubmit: (e: React.FormEvent) => void;
+  onSubmit: () => void;
+  onBackToHome: () => void;
   isBusy: boolean;
   errorMsg: string | null;
 }
+
+type FieldErrors = Partial<
+  Record<"eventType" | "date" | "location" | "budget" | "guests", string>
+>;
 
 function calcDurationHours(start: string, end: string): number {
   const [sh, sm] = start.split(":").map(Number);
@@ -121,10 +126,12 @@ export function EventBriefForm({
   input,
   onChange,
   onSubmit,
+  onBackToHome,
   isBusy,
   errorMsg,
 }: EventBriefFormProps) {
   const [showAdditional, setShowAdditional] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
   const toggleMeal = (meal: string) => {
     const exists = input.mealsNeeded.includes(meal);
@@ -140,498 +147,591 @@ export function EventBriefForm({
     onChange(next);
   };
 
+  const handleValidateAndSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const errs: FieldErrors = {};
+
+    if (!input.eventType.trim()) {
+      errs.eventType = "Enter the type of event.";
+    }
+    if (!input.date) {
+      errs.date = "Select an event date.";
+    } else {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const chosen = new Date(input.date);
+      if (Number.isNaN(chosen.getTime())) {
+        errs.date = "Enter a valid date.";
+      } else if (chosen < today) {
+        errs.date = "Choose today or a future date.";
+      }
+    }
+    if (!input.location.trim()) {
+      errs.location = "Enter a city and venue or area.";
+    }
+    if (!input.budget || input.budget <= 0) {
+      errs.budget = "Budget must be greater than zero.";
+    }
+    if (!input.guests || input.guests < 1) {
+      errs.guests = "Guest count must be at least 1.";
+    }
+
+    setFieldErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
+    onSubmit();
+  };
+
+  const inputCls =
+    "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0F1E3D] transition focus:border-[#1E4EEB] focus:outline-none focus:ring-2 focus:ring-[#1E4EEB]/20";
+
   return (
-    <div className="flex h-full flex-col rounded-[6px] border border-[#D8D1C3] bg-[#FBF9F4]">
-      <div className="border-b border-[#D8D1C3] px-4 py-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-serif text-base font-medium text-[#1A1A1A]">
-            Event Brief
+    <div className="mx-auto w-full max-w-2xl animate-fade-slide rounded-2xl border border-slate-200 bg-white p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+        <div>
+          <h2 className="text-lg font-semibold text-[#0F1E3D]">
+            Tell us about your event
           </h2>
-          <div className="flex flex-wrap gap-1">
-            {DEFAULT_PRESETS.map((preset) => (
-              <button
-                key={preset.label}
-                type="button"
-                disabled={isBusy}
-                onClick={() => onChange(preset.data)}
-                className="rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] px-2 py-0.5 text-[11px] text-[#1A1A1A] hover:border-[#1A1A1A] disabled:opacity-50"
-              >
-                {preset.label}
-              </button>
-            ))}
-          </div>
+          <p className="text-xs text-slate-500">
+            Step 1 of 3 · Enter the core details or pick a preset
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5">
+          {DEFAULT_PRESETS.map((preset) => (
+            <button
+              key={preset.label}
+              type="button"
+              disabled={isBusy}
+              onClick={() => {
+                setFieldErrors({});
+                onChange(preset.data);
+              }}
+              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:border-[#1E4EEB] hover:bg-blue-50 hover:text-[#1E4EEB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/30 disabled:opacity-50"
+            >
+              {preset.label}
+            </button>
+          ))}
         </div>
       </div>
 
       <form
-        onSubmit={onSubmit}
-        className="flex min-h-0 flex-1 flex-col justify-between"
+        noValidate
+        onSubmit={handleValidateAndSubmit}
+        className="mt-5 space-y-4"
       >
-        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3.5">
-          {/* Main Visible Fields */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[#5C574F]">
-                Event Type
-              </label>
-              <input
-                type="text"
-                required
-                value={input.eventType}
-                onChange={(e) =>
-                  onChange({ ...input, eventType: e.target.value })
-                }
-                placeholder="e.g. Tech Workshop, Fest, Dinner"
-                className="w-full rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] px-2.5 py-1.5 text-sm text-[#1A1A1A] outline-none focus:border-[#1A1A1A]"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[#5C574F]">
-                Date
-              </label>
-              <input
-                type="date"
-                required
-                value={input.date}
-                onChange={(e) => onChange({ ...input, date: e.target.value })}
-                className="w-full rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] px-2.5 py-1.5 font-mono text-sm text-[#1A1A1A] outline-none focus:border-[#1A1A1A]"
-              />
-            </div>
-          </div>
-
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-xs font-medium text-[#5C574F]">
-              Event Location (City &amp; Venue or Area)
+            <label
+              htmlFor="event-type"
+              className="mb-1 block text-xs font-medium text-slate-700"
+            >
+              Event Type
             </label>
             <input
+              id="event-type"
               type="text"
-              required
-              value={input.location}
-              onChange={(e) => onChange({ ...input, location: e.target.value })}
-              placeholder="e.g. Pune, FC Road or Bengaluru, Koramangala"
-              className="w-full rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] px-2.5 py-1.5 text-sm text-[#1A1A1A] outline-none focus:border-[#1A1A1A]"
+              value={input.eventType}
+              onChange={(e) => {
+                setFieldErrors((p) => ({ ...p, eventType: undefined }));
+                onChange({ ...input, eventType: e.target.value });
+              }}
+              placeholder="e.g. Tech Workshop, Fest, Dinner"
+              className={inputCls}
             />
-          </div>
-
-          <div className="grid grid-cols-[1fr_76px_110px] gap-2">
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[#5C574F]">
-                Budget
-              </label>
-              <input
-                type="number"
-                min={100}
-                required
-                value={input.budget}
-                onChange={(e) =>
-                  onChange({
-                    ...input,
-                    budget: Math.max(0, Number(e.target.value)),
-                  })
-                }
-                className="w-full rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] px-2.5 py-1.5 font-mono text-sm text-[#1A1A1A] outline-none focus:border-[#1A1A1A]"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[#5C574F]">
-                Currency
-              </label>
-              <select
-                value={input.currency}
-                onChange={(e) =>
-                  onChange({
-                    ...input,
-                    currency: e.target.value as CurrencyCode,
-                  })
-                }
-                className="w-full rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] px-1.5 py-1.5 font-mono text-sm text-[#1A1A1A] outline-none focus:border-[#1A1A1A]"
-              >
-                <option value="INR">INR</option>
-                <option value="USD">USD</option>
-              </select>
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-[#5C574F]">
-                Guests
-              </label>
-              <input
-                type="number"
-                min={1}
-                required
-                value={input.guests}
-                onChange={(e) =>
-                  onChange({
-                    ...input,
-                    guests: Math.max(1, Number(e.target.value)),
-                  })
-                }
-                className="w-full rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] px-2.5 py-1.5 font-mono text-sm text-[#1A1A1A] outline-none focus:border-[#1A1A1A]"
-              />
-            </div>
-          </div>
-
-          {/* Collapsible Additional Options with ALL defaults visible */}
-          <div className="rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC]">
-            <button
-              type="button"
-              onClick={() => setShowAdditional((prev) => !prev)}
-              className="flex w-full items-center justify-between px-3 py-2 text-left text-xs font-medium text-[#1A1A1A]"
-            >
-              <span>Additional Options</span>
-              <span className="font-mono text-[11px] text-[#3E5C76]">
-                {showAdditional ? "Hide" : "Edit defaults"}
-              </span>
-            </button>
-
-            {/* Always-visible preset defaults strip */}
-            <div className="border-t border-[#E2DDD1] px-3 py-2 text-[11px] leading-relaxed text-[#5C574F]">
-              <span className="font-mono text-[#1A1A1A]">
-                {input.startTime}–{input.endTime} ({input.durationHours}h)
-              </span>{" "}
-              · {input.setting} ·{" "}
-              {input.venueBooked ? "Venue booked" : "Venue needed"} ·{" "}
-              {input.foodType} ({input.mealsNeeded.join(", ") || "No meals"}) ·{" "}
-              {input.seatingStyle} · {input.avAndLivestream} ·{" "}
-              {input.decorationLevel} decor · {input.photography} ·{" "}
-              {input.volunteersCount} staff ·{" "}
-              {input.securityNeeded ? "Security" : "No security"} ·{" "}
-              {input.parkingNeeded ? "Parking" : "No parking"} ·{" "}
-              <span className="font-mono">{input.contingencyPercent}%</span>{" "}
-              buffer
-            </div>
-
-            {showAdditional && (
-              <div className="space-y-3 border-t border-[#D8D1C3] bg-[#FBF9F4] p-3 text-xs">
-                <div className="grid grid-cols-3 gap-2">
-                  <div>
-                    <label className="mb-1 block text-[11px] text-[#5C574F]">
-                      Start Time
-                    </label>
-                    <input
-                      type="time"
-                      value={input.startTime}
-                      onChange={(e) => updateTime("startTime", e.target.value)}
-                      className="w-full rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] px-2 py-1 font-mono text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] text-[#5C574F]">
-                      End Time
-                    </label>
-                    <input
-                      type="time"
-                      value={input.endTime}
-                      onChange={(e) => updateTime("endTime", e.target.value)}
-                      className="w-full rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] px-2 py-1 font-mono text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] text-[#5C574F]">
-                      Duration (hrs)
-                    </label>
-                    <input
-                      type="number"
-                      step="0.5"
-                      min={1}
-                      value={input.durationHours}
-                      onChange={(e) =>
-                        onChange({
-                          ...input,
-                          durationHours: Math.max(1, Number(e.target.value)),
-                        })
-                      }
-                      className="w-full rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] px-2 py-1 font-mono text-xs"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="mb-1 block text-[11px] text-[#5C574F]">
-                      Setting
-                    </label>
-                    <select
-                      value={input.setting}
-                      onChange={(e) =>
-                        onChange({
-                          ...input,
-                          setting: e.target.value as EventSetting,
-                        })
-                      }
-                      className="w-full rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] px-2 py-1 text-xs"
-                    >
-                      <option value="Indoor">Indoor</option>
-                      <option value="Outdoor">Outdoor</option>
-                      <option value="Hybrid">Hybrid</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] text-[#5C574F]">
-                      Venue Already Booked?
-                    </label>
-                    <select
-                      value={input.venueBooked ? "yes" : "no"}
-                      onChange={(e) =>
-                        onChange({
-                          ...input,
-                          venueBooked: e.target.value === "yes",
-                        })
-                      }
-                      className="w-full rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] px-2 py-1 text-xs"
-                    >
-                      <option value="no">No — need venue</option>
-                      <option value="yes">Yes — already booked</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="mb-1 block text-[11px] text-[#5C574F]">
-                      Food Type
-                    </label>
-                    <select
-                      value={input.foodType}
-                      onChange={(e) =>
-                        onChange({
-                          ...input,
-                          foodType: e.target.value as FoodType,
-                        })
-                      }
-                      className="w-full rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] px-2 py-1 text-xs"
-                    >
-                      <option value="Veg">Veg</option>
-                      <option value="Non-Veg">Non-Veg</option>
-                      <option value="Mixed">Mixed</option>
-                      <option value="None">None</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] text-[#5C574F]">
-                      Seating Style
-                    </label>
-                    <select
-                      value={input.seatingStyle}
-                      onChange={(e) =>
-                        onChange({
-                          ...input,
-                          seatingStyle: e.target.value as SeatingStyle,
-                        })
-                      }
-                      className="w-full rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] px-2 py-1 text-xs"
-                    >
-                      <option value="Theater">Theater</option>
-                      <option value="Classroom">Classroom</option>
-                      <option value="Roundtable">Roundtable</option>
-                      <option value="Standing / Cocktail">
-                        Standing / Cocktail
-                      </option>
-                      <option value="Open Seating">Open Seating</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-[11px] text-[#5C574F]">
-                    Meals Needed
-                  </label>
-                  <div className="flex flex-wrap gap-2">
-                    {MEAL_OPTIONS.map((meal) => (
-                      <label
-                        key={meal}
-                        className="inline-flex cursor-pointer items-center gap-1 text-[11px] text-[#1A1A1A]"
-                      >
-                        <input
-                          type="checkbox"
-                          checked={input.mealsNeeded.includes(meal)}
-                          onChange={() => toggleMeal(meal)}
-                          className="accent-[#D9481C]"
-                        />
-                        {meal}
-                      </label>
-                    ))}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <label className="mb-1 block text-[11px] text-[#5C574F]">
-                      AV &amp; Live Stream
-                    </label>
-                    <select
-                      value={input.avAndLivestream}
-                      onChange={(e) =>
-                        onChange({
-                          ...input,
-                          avAndLivestream: e.target.value as AvLevel,
-                        })
-                      }
-                      className="w-full rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] px-2 py-1 text-xs"
-                    >
-                      <option value="Basic Mic & Projector">
-                        Basic Mic &amp; Projector
-                      </option>
-                      <option value="Full Sound + Stage + Livestream">
-                        Full Sound + Stage + Livestream
-                      </option>
-                      <option value="None">None</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] text-[#5C574F]">
-                      Decoration Level
-                    </label>
-                    <select
-                      value={input.decorationLevel}
-                      onChange={(e) =>
-                        onChange({
-                          ...input,
-                          decorationLevel: e.target.value as DecorLevel,
-                        })
-                      }
-                      className="w-full rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] px-2 py-1 text-xs"
-                    >
-                      <option value="Minimal">Minimal</option>
-                      <option value="Standard">Standard</option>
-                      <option value="Themed">Themed</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2">
-                  <div>
-                    <label className="mb-1 block text-[11px] text-[#5C574F]">
-                      Photography
-                    </label>
-                    <select
-                      value={input.photography}
-                      onChange={(e) =>
-                        onChange({
-                          ...input,
-                          photography: e.target.value as PhotoLevel,
-                        })
-                      }
-                      className="w-full rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] px-2 py-1 text-xs"
-                    >
-                      <option value="None">None</option>
-                      <option value="Photo Only">Photo Only</option>
-                      <option value="Photo + Video">Photo + Video</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] text-[#5C574F]">
-                      Volunteers / Staff
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={input.volunteersCount}
-                      onChange={(e) =>
-                        onChange({
-                          ...input,
-                          volunteersCount: Math.max(0, Number(e.target.value)),
-                        })
-                      }
-                      className="w-full rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] px-2 py-1 font-mono text-xs"
-                    />
-                  </div>
-                  <div>
-                    <label className="mb-1 block text-[11px] text-[#5C574F]">
-                      Buffer %
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      max={30}
-                      value={input.contingencyPercent}
-                      onChange={(e) =>
-                        onChange({
-                          ...input,
-                          contingencyPercent: Math.max(
-                            0,
-                            Math.min(30, Number(e.target.value))
-                          ),
-                        })
-                      }
-                      className="w-full rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] px-2 py-1 font-mono text-xs"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap gap-4">
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px]">
-                    <input
-                      type="checkbox"
-                      checked={input.securityNeeded}
-                      onChange={(e) =>
-                        onChange({ ...input, securityNeeded: e.target.checked })
-                      }
-                      className="accent-[#D9481C]"
-                    />
-                    Security Needed
-                  </label>
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 text-[11px]">
-                    <input
-                      type="checkbox"
-                      checked={input.parkingNeeded}
-                      onChange={(e) =>
-                        onChange({ ...input, parkingNeeded: e.target.checked })
-                      }
-                      className="accent-[#D9481C]"
-                    />
-                    Parking Needed
-                  </label>
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-[11px] text-[#5C574F]">
-                    Accessibility Needs
-                  </label>
-                  <input
-                    type="text"
-                    value={input.accessibilityNeeds}
-                    onChange={(e) =>
-                      onChange({
-                        ...input,
-                        accessibilityNeeds: e.target.value,
-                      })
-                    }
-                    className="w-full rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] px-2 py-1 text-xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-[11px] text-[#5C574F]">
-                    Notes
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={input.notes}
-                    onChange={(e) =>
-                      onChange({ ...input, notes: e.target.value })
-                    }
-                    className="w-full rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] px-2 py-1 text-xs"
-                  />
-                </div>
-              </div>
+            {fieldErrors.eventType && (
+              <p className="mt-1 text-xs text-red-600">{fieldErrors.eventType}</p>
             )}
           </div>
 
-          {errorMsg && (
-            <div className="rounded-[4px] border border-[#D9481C] bg-[#FDF7F5] px-3 py-2 text-xs text-[#D9481C]">
-              {errorMsg}
+          <div>
+            <label
+              htmlFor="event-date"
+              className="mb-1 block text-xs font-medium text-slate-700"
+            >
+              Date
+            </label>
+            <input
+              id="event-date"
+              type="date"
+              value={input.date}
+              onChange={(e) => {
+                setFieldErrors((p) => ({ ...p, date: undefined }));
+                onChange({ ...input, date: e.target.value });
+              }}
+              className={`${inputCls} font-mono`}
+            />
+            {fieldErrors.date && (
+              <p className="mt-1 text-xs text-red-600">{fieldErrors.date}</p>
+            )}
+          </div>
+        </div>
+
+        <div>
+          <label
+            htmlFor="event-location"
+            className="mb-1 block text-xs font-medium text-slate-700"
+          >
+            Event Location (City and Venue or Area)
+          </label>
+          <input
+            id="event-location"
+            type="text"
+            value={input.location}
+            onChange={(e) => {
+              setFieldErrors((p) => ({ ...p, location: undefined }));
+              onChange({ ...input, location: e.target.value });
+            }}
+            placeholder="e.g. Pune, FC Road or Bengaluru, Indiranagar"
+            className={inputCls}
+          />
+          {fieldErrors.location && (
+            <p className="mt-1 text-xs text-red-600">{fieldErrors.location}</p>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_92px_130px]">
+          <div>
+            <label
+              htmlFor="event-budget"
+              className="mb-1 block text-xs font-medium text-slate-700"
+            >
+              Budget
+            </label>
+            <input
+              id="event-budget"
+              type="number"
+              value={input.budget || ""}
+              onChange={(e) => {
+                setFieldErrors((p) => ({ ...p, budget: undefined }));
+                onChange({
+                  ...input,
+                  budget: Math.max(0, Number(e.target.value)),
+                });
+              }}
+              className={`${inputCls} font-mono`}
+            />
+            {fieldErrors.budget && (
+              <p className="mt-1 text-xs text-red-600">{fieldErrors.budget}</p>
+            )}
+          </div>
+
+          <div>
+            <label
+              htmlFor="event-currency"
+              className="mb-1 block text-xs font-medium text-slate-700"
+            >
+              Currency
+            </label>
+            <select
+              id="event-currency"
+              value={input.currency}
+              onChange={(e) =>
+                onChange({
+                  ...input,
+                  currency: e.target.value as CurrencyCode,
+                })
+              }
+              className={`${inputCls} font-mono`}
+            >
+              <option value="INR">INR</option>
+              <option value="USD">USD</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="event-guests"
+              className="mb-1 block text-xs font-medium text-slate-700"
+            >
+              Guests
+            </label>
+            <input
+              id="event-guests"
+              type="number"
+              value={input.guests || ""}
+              onChange={(e) => {
+                setFieldErrors((p) => ({ ...p, guests: undefined }));
+                onChange({
+                  ...input,
+                  guests: Math.max(0, Number(e.target.value)),
+                });
+              }}
+              className={`${inputCls} font-mono`}
+            />
+            {fieldErrors.guests && (
+              <p className="mt-1 text-xs text-red-600">{fieldErrors.guests}</p>
+            )}
+          </div>
+        </div>
+
+        {/* Collapsible Additional Options */}
+        <div className="rounded-xl border border-slate-200 bg-slate-50/70">
+          <button
+            type="button"
+            onClick={() => setShowAdditional((prev) => !prev)}
+            className="flex w-full items-center justify-between px-3.5 py-2.5 text-left text-xs font-medium text-[#0F1E3D] transition hover:bg-slate-100/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/30"
+          >
+            <span>Additional Options (defaults applied)</span>
+            <span className="font-mono text-[#1E4EEB]">
+              {showAdditional ? "Hide" : "Customize"}
+            </span>
+          </button>
+
+          <div className="border-t border-slate-200 px-3.5 py-2 text-[11px] leading-relaxed text-slate-600">
+            <span className="font-mono font-medium text-[#0F1E3D]">
+              {input.startTime}–{input.endTime} ({input.durationHours}h)
+            </span>{" "}
+            · {input.setting} ·{" "}
+            {input.venueBooked ? "Venue booked" : "Venue needed"} ·{" "}
+            {input.foodType} ({input.mealsNeeded.join(", ") || "No meals"}) ·{" "}
+            {input.seatingStyle} · {input.avAndLivestream} ·{" "}
+            {input.decorationLevel} decor · {input.photography} ·{" "}
+            {input.volunteersCount} staff ·{" "}
+            {input.securityNeeded ? "Security" : "No security"} ·{" "}
+            {input.parkingNeeded ? "Parking" : "No parking"} ·{" "}
+            <span className="font-mono">{input.contingencyPercent}%</span>{" "}
+            buffer
+          </div>
+
+          {showAdditional && (
+            <div className="space-y-3 border-t border-slate-200 bg-white p-3.5 text-xs">
+              <div className="grid grid-cols-3 gap-2.5">
+                <div>
+                  <label className="mb-1 block text-[11px] text-slate-600">
+                    Start Time
+                  </label>
+                  <input
+                    type="time"
+                    value={input.startTime}
+                    onChange={(e) => updateTime("startTime", e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-2 py-1.5 font-mono text-xs focus:border-[#1E4EEB] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] text-slate-600">
+                    End Time
+                  </label>
+                  <input
+                    type="time"
+                    value={input.endTime}
+                    onChange={(e) => updateTime("endTime", e.target.value)}
+                    className="w-full rounded-lg border border-slate-300 px-2 py-1.5 font-mono text-xs focus:border-[#1E4EEB] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] text-slate-600">
+                    Duration (hrs)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.5"
+                    min={1}
+                    value={input.durationHours}
+                    onChange={(e) =>
+                      onChange({
+                        ...input,
+                        durationHours: Math.max(1, Number(e.target.value)),
+                      })
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-2 py-1.5 font-mono text-xs focus:border-[#1E4EEB] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="mb-1 block text-[11px] text-slate-600">
+                    Setting
+                  </label>
+                  <select
+                    value={input.setting}
+                    onChange={(e) =>
+                      onChange({
+                        ...input,
+                        setting: e.target.value as EventSetting,
+                      })
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs focus:border-[#1E4EEB] focus:outline-none"
+                  >
+                    <option value="Indoor">Indoor</option>
+                    <option value="Outdoor">Outdoor</option>
+                    <option value="Hybrid">Hybrid</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] text-slate-600">
+                    Venue Already Booked?
+                  </label>
+                  <select
+                    value={input.venueBooked ? "yes" : "no"}
+                    onChange={(e) =>
+                      onChange({
+                        ...input,
+                        venueBooked: e.target.value === "yes",
+                      })
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs focus:border-[#1E4EEB] focus:outline-none"
+                  >
+                    <option value="no">No — need venue</option>
+                    <option value="yes">Yes — already booked</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="mb-1 block text-[11px] text-slate-600">
+                    Food Type
+                  </label>
+                  <select
+                    value={input.foodType}
+                    onChange={(e) =>
+                      onChange({
+                        ...input,
+                        foodType: e.target.value as FoodType,
+                      })
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs focus:border-[#1E4EEB] focus:outline-none"
+                  >
+                    <option value="Veg">Veg</option>
+                    <option value="Non-Veg">Non-Veg</option>
+                    <option value="Mixed">Mixed</option>
+                    <option value="None">None</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] text-slate-600">
+                    Seating Style
+                  </label>
+                  <select
+                    value={input.seatingStyle}
+                    onChange={(e) =>
+                      onChange({
+                        ...input,
+                        seatingStyle: e.target.value as SeatingStyle,
+                      })
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs focus:border-[#1E4EEB] focus:outline-none"
+                  >
+                    <option value="Theater">Theater</option>
+                    <option value="Classroom">Classroom</option>
+                    <option value="Roundtable">Roundtable</option>
+                    <option value="Standing / Cocktail">
+                      Standing / Cocktail
+                    </option>
+                    <option value="Open Seating">Open Seating</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <span className="mb-1 block text-[11px] text-slate-600">
+                  Meals Needed
+                </span>
+                <div className="flex flex-wrap gap-3">
+                  {MEAL_OPTIONS.map((meal) => (
+                    <label
+                      key={meal}
+                      className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-700"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={input.mealsNeeded.includes(meal)}
+                        onChange={() => toggleMeal(meal)}
+                        className="accent-[#1E4EEB]"
+                      />
+                      {meal}
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="mb-1 block text-[11px] text-slate-600">
+                    AV &amp; Live Stream
+                  </label>
+                  <select
+                    value={input.avAndLivestream}
+                    onChange={(e) =>
+                      onChange({
+                        ...input,
+                        avAndLivestream: e.target.value as AvLevel,
+                      })
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs focus:border-[#1E4EEB] focus:outline-none"
+                  >
+                    <option value="Basic Mic & Projector">
+                      Basic Mic &amp; Projector
+                    </option>
+                    <option value="Full Sound + Stage + Livestream">
+                      Full Sound + Stage + Livestream
+                    </option>
+                    <option value="None">None</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] text-slate-600">
+                    Decoration Level
+                  </label>
+                  <select
+                    value={input.decorationLevel}
+                    onChange={(e) =>
+                      onChange({
+                        ...input,
+                        decorationLevel: e.target.value as DecorLevel,
+                      })
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs focus:border-[#1E4EEB] focus:outline-none"
+                  >
+                    <option value="Minimal">Minimal</option>
+                    <option value="Standard">Standard</option>
+                    <option value="Themed">Themed</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2.5">
+                <div>
+                  <label className="mb-1 block text-[11px] text-slate-600">
+                    Photography
+                  </label>
+                  <select
+                    value={input.photography}
+                    onChange={(e) =>
+                      onChange({
+                        ...input,
+                        photography: e.target.value as PhotoLevel,
+                      })
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-2 py-1.5 text-xs focus:border-[#1E4EEB] focus:outline-none"
+                  >
+                    <option value="None">None</option>
+                    <option value="Photo Only">Photo Only</option>
+                    <option value="Photo + Video">Photo + Video</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] text-slate-600">
+                    Staff / Volunteers
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={input.volunteersCount}
+                    onChange={(e) =>
+                      onChange({
+                        ...input,
+                        volunteersCount: Math.max(0, Number(e.target.value)),
+                      })
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-2 py-1.5 font-mono text-xs focus:border-[#1E4EEB] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] text-slate-600">
+                    Buffer %
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={30}
+                    value={input.contingencyPercent}
+                    onChange={(e) =>
+                      onChange({
+                        ...input,
+                        contingencyPercent: Math.max(
+                          0,
+                          Math.min(30, Number(e.target.value))
+                        ),
+                      })
+                    }
+                    className="w-full rounded-lg border border-slate-300 px-2 py-1.5 font-mono text-xs focus:border-[#1E4EEB] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-5">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={input.securityNeeded}
+                    onChange={(e) =>
+                      onChange({ ...input, securityNeeded: e.target.checked })
+                    }
+                    className="accent-[#1E4EEB]"
+                  />
+                  Security Needed
+                </label>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={input.parkingNeeded}
+                    onChange={(e) =>
+                      onChange({ ...input, parkingNeeded: e.target.checked })
+                    }
+                    className="accent-[#1E4EEB]"
+                  />
+                  Parking Needed
+                </label>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[11px] text-slate-600">
+                  Accessibility Needs
+                </label>
+                <input
+                  type="text"
+                  value={input.accessibilityNeeds}
+                  onChange={(e) =>
+                    onChange({
+                      ...input,
+                      accessibilityNeeds: e.target.value,
+                    })
+                  }
+                  className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:border-[#1E4EEB] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block text-[11px] text-slate-600">
+                  Notes
+                </label>
+                <textarea
+                  rows={2}
+                  value={input.notes}
+                  onChange={(e) =>
+                    onChange({ ...input, notes: e.target.value })
+                  }
+                  className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs focus:border-[#1E4EEB] focus:outline-none"
+                />
+              </div>
             </div>
           )}
         </div>
 
-        <div className="border-t border-[#D8D1C3] px-4 py-3">
+        {errorMsg && (
+          <div className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+            {errorMsg}
+          </div>
+        )}
+
+        <div className="flex items-center justify-between gap-3 pt-1">
+          <button
+            type="button"
+            onClick={onBackToHome}
+            className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/30"
+          >
+            Back
+          </button>
+
           <button
             type="submit"
             disabled={isBusy}
-            className="w-full rounded-[4px] bg-[#D9481C] px-4 py-2 text-sm font-medium text-[#FBF9F4] hover:bg-[#B83B15] disabled:opacity-60"
+            className="rounded-lg bg-[#1E4EEB] px-6 py-2.5 text-sm font-medium text-white transition hover:bg-[#173DC2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/40 disabled:opacity-60"
           >
-            {isBusy ? "Working..." : "Draft Run-Sheet"}
+            {isBusy ? "Analyzing brief..." : "Continue to Vendors"}
           </button>
         </div>
       </form>

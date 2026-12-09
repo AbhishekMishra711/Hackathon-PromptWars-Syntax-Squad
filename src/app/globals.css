@@ -1,30 +1,47 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-serif: var(--font-fraunces), Georgia, serif;
-  --font-sans: var(--font-dm-sans), system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+  --font-sans: var(--font-sans-app), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-mono-app), ui-monospace, monospace;
 }
 
 :root {
   color-scheme: light;
-  --paper: #f6f3ec;
-  --paper-card: #fbf9f4;
-  --ink: #1a1a1a;
-  --ink-muted: #5c574f;
-  --rule: #d8d1c3;
-  --accent: #d9481c;
 }
 
 body {
-  background-color: var(--paper);
-  color: var(--ink);
+  background-color: #f8fafc;
+  color: #0f1e3d;
+}
+
+::selection {
+  background-color: #dbeafe;
+  color: #0f1e3d;
+}
+
+/* Smooth subtle scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
 }
 
 @keyframes fadeInSlide {
   from {
     opacity: 0;
-    transform: translateY(4px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -44,25 +61,11 @@ body {
 @keyframes skeletonFade {
   0%,
   100% {
-    background-color: #e8e2d5;
+    background-color: #e2e8f0;
   }
   50% {
-    background-color: #f1ece2;
+    background-color: #f1f5f9;
   }
-}
-
-.animate-thread-entry {
-  animation: fadeInSlide 260ms ease-out both;
-}
-
-.animate-bar-fill {
-  transform-origin: left center;
-  animation: barGrow 520ms ease-out both;
-}
-
-.skeleton-line {
-  background-color: #e8e2d5;
-  animation: skeletonFade 1.6s ease-in-out infinite;
 }
 
 @keyframes ellipsisDots {
@@ -78,6 +81,20 @@ body {
   100% {
     content: "...";
   }
+}
+
+.animate-fade-slide {
+  animation: fadeInSlide 260ms ease-out both;
+}
+
+.animate-bar-fill {
+  transform-origin: left center;
+  animation: barGrow 520ms ease-out both;
+}
+
+.skeleton-line {
+  background-color: #e2e8f0;
+  animation: skeletonFade 1.5s ease-in-out infinite;
 }
 
 .thinking-dots::after {

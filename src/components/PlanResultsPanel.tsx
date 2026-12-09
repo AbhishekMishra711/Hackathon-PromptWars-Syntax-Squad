@@ -16,13 +16,13 @@ import type {
   VendorCategoryResult,
 } from "@/types/planner";
 
-type WorkspaceSection =
+export type WorkspaceSection =
   | "overview"
   | "schedule"
   | "budget"
   | "checklist"
   | "vendors"
-  | "agent-log";
+  | "view-run";
 
 interface PlanResultsPanelProps {
   input: EventInput;
@@ -30,6 +30,12 @@ interface PlanResultsPanelProps {
   selectedVersionIndex: number;
   onSelectVersion: (idx: number) => void;
   onToggleChecklist: (planIdx: number, itemId: string) => void;
+  onUpdateBudgetAmount: (
+    planIdx: number,
+    budgetItemId: string,
+    newAmount: number
+  ) => void;
+  onUpdateVendorEstimate: (itemId: string, newAmount: number) => void;
   vendors: VendorCategoryResult[];
   critiques: DevilsAdvocateOutput[];
   logs: AgentLogEntry[];
@@ -39,18 +45,20 @@ interface PlanResultsPanelProps {
     message: string;
     startedAt: number;
   } | null;
+  activeSection: WorkspaceSection;
+  onChangeSection: (sec: WorkspaceSection) => void;
+  isBusy: boolean;
   onEditBrief: () => void;
 }
 
-// Controlled muted supporting palette (sage, ochre, slate blue, charcoal, warm stone)
 const SEGMENT_COLORS = [
-  "#3E5C76", // Slate blue
-  "#4D7259", // Sage green
-  "#B5822A", // Ochre
-  "#2F2D29", // Charcoal
-  "#7B746A", // Stone
-  "#A69F91", // Warm sand
-  "#C8C1B3", // Light stone
+  "#1E4EEB", // Royal Blue
+  "#F5B027", // Amber Gold
+  "#15803D", // Emerald
+  "#3B82F6", // Sky Blue
+  "#64748B", // Slate
+  "#0F1E3D", // Navy
+  "#94A3B8", // Cool Gray
 ];
 
 function formatMoney(amount: number, currency: EventInput["currency"]) {
@@ -58,22 +66,22 @@ function formatMoney(amount: number, currency: EventInput["currency"]) {
   return `${symbol}${amount.toLocaleString("en-IN")}`;
 }
 
-function basisBadgeStyle(basis: PriceBasis) {
+function basisPill(basis: PriceBasis) {
   switch (basis) {
     case "user-quote":
       return {
-        label: "your vendor",
-        cls: "bg-[#EBF2ED] text-[#4D7259] border-[#C6D8CC]",
+        label: "Your vendor",
+        cls: "bg-emerald-50 text-emerald-700 border-emerald-200",
       };
     case "sourced":
       return {
-        label: "sourced",
-        cls: "bg-[#EAF0F5] text-[#3E5C76] border-[#C5D5E3]",
+        label: "Sourced",
+        cls: "bg-blue-50 text-[#1E4EEB] border-blue-200",
       };
     default:
       return {
-        label: "estimate",
-        cls: "bg-[#F7EFE1] text-[#8F641D] border-[#E4D1AD]",
+        label: "Estimate",
+        cls: "bg-amber-50 text-amber-800 border-amber-200",
       };
   }
 }
@@ -84,64 +92,98 @@ export function PlanResultsPanel({
   selectedVersionIndex,
   onSelectVersion,
   onToggleChecklist,
+  onUpdateBudgetAmount,
+  onUpdateVendorEstimate,
   vendors,
   critiques,
   logs,
   activeAgent,
+  activeSection,
+  onChangeSection,
+  isBusy,
   onEditBrief,
 }: PlanResultsPanelProps) {
-  const [section, setSection] = useState<WorkspaceSection>("overview");
   const [exportOpen, setExportOpen] = useState(false);
+  const [showBriefDetails, setShowBriefDetails] = useState(false);
+  const [openScheduleNotes, setOpenScheduleNotes] = useState<
+    Record<string, boolean>
+  >({});
+  const [openBudgetNotes, setOpenBudgetNotes] = useState<
+    Record<string, boolean>
+  >({});
+  const [phaseFilter, setPhaseFilter] = useState<
+    "All" | "Pre-Event" | "Day-Of" | "Post-Event"
+  >("All");
 
-  const plan = plans[selectedVersionIndex];
-  if (!plan) return null;
+  const plan = plans[selectedVersionIndex] ?? plans[0] ?? null;
 
-  const completedCount = plan.checklist.filter((c) => c.completed).length;
-  const remaining = input.budget - plan.totalAllocated;
-  const isOverBudget = plan.totalAllocated > input.budget;
-  const latestCritique = critiques[critiques.length - 1] ?? null;
-  const openIssuesCount = latestCritique ? latestCritique.issues.length : 0;
+  const completedCount = plan
+    ? plan.checklist.filter((c) => c.completed).length
+    : 0;
+  const remaining = plan ? input.budget - plan.totalAllocated : input.budget;
+  const isOverBudget = plan ? plan.totalAllocated > input.budget : false;
+  const firstPlan = plans[0] ?? null;
+  const savedVsV1 =
+    firstPlan && plan && plans.length > 1
+      ? firstPlan.totalAllocated - plan.totalAllocated
+      : 0;
 
   const navItems: Array<{ id: WorkspaceSection; label: string; meta?: string }> = [
     { id: "overview", label: "Overview" },
-    { id: "schedule", label: "Schedule", meta: String(plan.schedule.length) },
-    { id: "budget", label: "Budget", meta: formatMoney(plan.totalAllocated, input.currency) },
+    {
+      id: "schedule",
+      label: "Schedule",
+      meta: plan ? String(plan.schedule.length) : "—",
+    },
+    {
+      id: "budget",
+      label: "Budget",
+      meta: plan ? formatMoney(plan.totalAllocated, input.currency) : "—",
+    },
     {
       id: "checklist",
       label: "Checklist",
-      meta: `${completedCount}/${plan.checklist.length}`,
+      meta: plan ? `${completedCount}/${plan.checklist.length}` : "—",
     },
     { id: "vendors", label: "Vendors", meta: String(vendors.length) },
-    { id: "agent-log", label: "Agent Log", meta: String(logs.length) },
+    { id: "view-run", label: "View Run", meta: isBusy ? "Live" : String(logs.length) },
   ];
 
+  const filteredChecklist = plan
+    ? plan.checklist.filter(
+        (c) => phaseFilter === "All" || c.phase === phaseFilter
+      )
+    : [];
+
   return (
-    <div className="flex h-full min-h-0 flex-1 overflow-hidden rounded-[6px] border border-[#D8D1C3] bg-[#FBF9F4]">
+    <div className="flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white md:flex-row">
       {/* Left Sidebar Navigation */}
-      <aside className="flex w-56 shrink-0 flex-col justify-between border-r border-[#D8D1C3] bg-[#F6F3EC] p-3">
+      <aside className="flex shrink-0 flex-col justify-between border-b border-slate-200 bg-slate-50/70 p-3 md:w-60 md:border-b-0 md:border-r">
         <div className="space-y-4">
           <div className="px-2 pt-1">
-            <div className="font-serif text-base font-medium text-[#1A1A1A]">
+            <div className="truncate text-sm font-semibold text-[#0F1E3D]">
               {input.eventType}
             </div>
-            <div className="mt-0.5 font-mono text-[11px] text-[#5C574F]">
+            <div className="mt-0.5 font-mono text-[11px] text-slate-500">
               {input.date} · {input.guests} guests
             </div>
           </div>
 
           {plans.length > 1 && (
             <div className="px-2">
-              <div className="mb-1 text-[11px] text-[#5C574F]">Draft Version</div>
-              <div className="grid grid-cols-2 rounded-[4px] border border-[#D8D1C3] bg-[#FBF9F4] p-0.5">
+              <div className="mb-1 text-[11px] font-medium text-slate-500">
+                Draft Version
+              </div>
+              <div className="grid grid-cols-2 gap-1 rounded-lg border border-slate-200 bg-white p-0.5 sm:grid-cols-3">
                 {plans.map((p, idx) => (
                   <button
                     key={p.version}
                     type="button"
                     onClick={() => onSelectVersion(idx)}
-                    className={`rounded-[3px] py-1 font-mono text-xs ${
+                    className={`rounded-md py-1 font-mono text-xs transition ${
                       idx === selectedVersionIndex
-                        ? "bg-[#1A1A1A] text-[#FBF9F4]"
-                        : "text-[#5C574F] hover:text-[#1A1A1A]"
+                        ? "bg-[#1E4EEB] text-white"
+                        : "text-slate-600 hover:text-[#0F1E3D]"
                     }`}
                   >
                     v{p.version}
@@ -151,23 +193,32 @@ export function PlanResultsPanel({
             </div>
           )}
 
-          <nav className="space-y-1">
+          <nav
+            aria-label="Event plan sections"
+            className="flex gap-1 overflow-x-auto md:flex-col md:overflow-visible"
+          >
             {navItems.map((item) => {
-              const active = section === item.id;
+              const active = activeSection === item.id;
+              const disabled = !plan && item.id !== "view-run";
               return (
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setSection(item.id)}
-                  className={`flex w-full items-center justify-between rounded-[4px] px-2.5 py-2 text-left text-xs font-medium ${
+                  disabled={disabled}
+                  onClick={() => onChangeSection(item.id)}
+                  className={`flex shrink-0 items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/30 disabled:opacity-40 ${
                     active
-                      ? "border border-[#D8D1C3] bg-[#FBF9F4] text-[#1A1A1A]"
-                      : "border border-transparent text-[#5C574F] hover:text-[#1A1A1A]"
+                      ? "bg-[#1E4EEB] text-white"
+                      : "text-slate-600 hover:bg-white hover:text-[#0F1E3D]"
                   }`}
                 >
                   <span>{item.label}</span>
                   {item.meta && (
-                    <span className="font-mono text-[11px] text-[#5C574F]">
+                    <span
+                      className={`font-mono text-[11px] ${
+                        active ? "text-blue-100" : "text-slate-400"
+                      }`}
+                    >
                       {item.meta}
                     </span>
                   )}
@@ -177,158 +228,176 @@ export function PlanResultsPanel({
           </nav>
         </div>
 
-        {/* Bottom Actions: Export + Edit Brief */}
-        <div className="space-y-2 border-t border-[#D8D1C3] pt-3">
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setExportOpen((v) => !v)}
-              className="flex w-full items-center justify-between rounded-[4px] bg-[#D9481C] px-3 py-2 text-xs font-medium text-[#FBF9F4] hover:bg-[#B83B15]"
-            >
-              <span>Export</span>
-              <span className="font-mono">{exportOpen ? "^" : "v"}</span>
-            </button>
+        {/* Bottom Actions */}
+        <div className="mt-3 space-y-2 border-t border-slate-200 pt-3">
+          {plan && (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setExportOpen((v) => !v)}
+                className="flex w-full items-center justify-between rounded-lg bg-[#1E4EEB] px-3 py-2 text-xs font-medium text-white transition hover:bg-[#173DC2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/40"
+              >
+                <span>Export Run-Sheet</span>
+                <span className="font-mono">{exportOpen ? "▴" : "▾"}</span>
+              </button>
 
-            {exportOpen && (
-              <div className="mt-1 rounded-[4px] border border-[#D8D1C3] bg-[#FBF9F4] p-1 text-xs">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setExportOpen(false);
-                    void exportPlanAsDocx(input, plan, vendors);
-                  }}
-                  className="block w-full rounded-[3px] px-2.5 py-1.5 text-left text-[#1A1A1A] hover:bg-[#F6F3EC]"
-                >
-                  Word (.docx)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setExportOpen(false);
-                    exportPlanAsPdf(input, plan, vendors);
-                  }}
-                  className="block w-full rounded-[3px] px-2.5 py-1.5 text-left text-[#1A1A1A] hover:bg-[#F6F3EC]"
-                >
-                  PDF (.pdf)
-                </button>
-              </div>
-            )}
-          </div>
+              {exportOpen && (
+                <div className="mt-1 rounded-lg border border-slate-200 bg-white p-1 text-xs">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExportOpen(false);
+                      void exportPlanAsDocx(input, plan, vendors);
+                    }}
+                    className="block w-full rounded-md px-2.5 py-1.5 text-left text-[#0F1E3D] transition hover:bg-blue-50 hover:text-[#1E4EEB]"
+                  >
+                    Word (.docx)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExportOpen(false);
+                      void exportPlanAsPdf(input, plan, vendors);
+                    }}
+                    className="block w-full rounded-md px-2.5 py-1.5 text-left text-[#0F1E3D] transition hover:bg-blue-50 hover:text-[#1E4EEB]"
+                  >
+                    PDF (.pdf)
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
 
           <button
             type="button"
+            disabled={isBusy}
             onClick={onEditBrief}
-            className="w-full rounded-[4px] border border-[#D8D1C3] bg-[#FBF9F4] px-3 py-1.5 text-xs font-medium text-[#1A1A1A] hover:border-[#1A1A1A]"
+            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/30 disabled:opacity-50"
           >
-            Back &amp; Edit Brief
+            Edit Brief
           </button>
         </div>
       </aside>
 
-      {/* Main Content Area (internally scrollable only if needed) */}
-      <div className="min-h-0 flex-1 overflow-y-auto p-6">
-        {section === "overview" && (
-          <div className="space-y-6">
-            <div className="border-b border-[#D8D1C3] pb-3">
-              <h2 className="font-serif text-xl font-medium text-[#1A1A1A]">
-                Overview · v{plan.version}
-              </h2>
-              <p className="mt-1 text-sm text-[#5C574F]">{plan.summary}</p>
+      {/* Main Workspace Panel */}
+      <div className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-6">
+        {activeSection === "overview" && plan && (
+          <div className="animate-fade-slide space-y-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="text-lg font-semibold text-[#0F1E3D]">
+                  Overview · v{plan.version}
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500">{plan.summary}</p>
+              </div>
+              {savedVsV1 > 0 && (
+                <span className="rounded-md bg-emerald-50 px-2.5 py-1 font-mono text-xs font-medium text-emerald-700">
+                  Saved {formatMoney(savedVsV1, input.currency)} from v1
+                </span>
+              )}
             </div>
 
-            {/* Compact Summary Strip */}
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-              <div className="rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] p-3">
-                <div className="text-[11px] text-[#5C574F]">Total Budget</div>
-                <div className="mt-1 font-mono text-base font-medium text-[#1A1A1A]">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                <div className="text-[11px] font-medium text-slate-500">
+                  Total Budget
+                </div>
+                <div className="mt-1 font-mono text-base font-semibold text-[#0F1E3D]">
                   {formatMoney(input.budget, input.currency)}
                 </div>
               </div>
-              <div className="rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] p-3">
-                <div className="text-[11px] text-[#5C574F]">Planned Spend</div>
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                <div className="text-[11px] font-medium text-slate-500">
+                  Planned Spend
+                </div>
                 <div
-                  className={`mt-1 font-mono text-base font-medium ${
-                    isOverBudget ? "text-[#D9481C]" : "text-[#3E5C76]"
+                  className={`mt-1 font-mono text-base font-semibold ${
+                    isOverBudget ? "text-red-600" : "text-[#1E4EEB]"
                   }`}
                 >
                   {formatMoney(plan.totalAllocated, input.currency)}
                 </div>
               </div>
-              <div className="rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] p-3">
-                <div className="text-[11px] text-[#5C574F]">Remaining</div>
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                <div className="text-[11px] font-medium text-slate-500">
+                  Remaining
+                </div>
                 <div
-                  className={`mt-1 font-mono text-base font-medium ${
-                    remaining < 0 ? "text-[#D9481C]" : "text-[#4D7259]"
+                  className={`mt-1 font-mono text-base font-semibold ${
+                    remaining < 0 ? "text-red-600" : "text-emerald-700"
                   }`}
                 >
                   {formatMoney(remaining, input.currency)}
                 </div>
               </div>
-              <div className="rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] p-3">
-                <div className="text-[11px] text-[#5C574F]">Tasks</div>
-                <div className="mt-1 font-mono text-base font-medium text-[#1A1A1A]">
-                  {completedCount}/{plan.checklist.length}
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+                <div className="text-[11px] font-medium text-slate-500">
+                  Checklist
                 </div>
-              </div>
-              <div className="rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] p-3">
-                <div className="text-[11px] text-[#5C574F]">Open Issues</div>
-                <div
-                  className={`mt-1 font-mono text-base font-medium ${
-                    openIssuesCount > 0 ? "text-[#D9481C]" : "text-[#4D7259]"
-                  }`}
-                >
-                  {openIssuesCount}
+                <div className="mt-1 font-mono text-base font-semibold text-[#0F1E3D]">
+                  {completedCount} of {plan.checklist.length} done
                 </div>
               </div>
             </div>
 
-            {/* Event Brief Specs */}
-            <div className="rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] p-4 text-xs">
-              <div className="mb-2 font-medium text-[#1A1A1A]">
-                Confirmed Event Parameters
-              </div>
-              <div className="grid grid-cols-1 gap-x-6 gap-y-1.5 text-[#5C574F] sm:grid-cols-2">
-                <div>
-                  Location:{" "}
-                  <span className="text-[#1A1A1A]">{input.location}</span>
+            {/* Collapsible Brief Details */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+              <button
+                type="button"
+                onClick={() => setShowBriefDetails((v) => !v)}
+                className="flex w-full items-center justify-between text-left text-xs font-semibold text-[#0F1E3D]"
+              >
+                <span>Event Brief Details</span>
+                <span className="font-mono text-[#1E4EEB]">
+                  {showBriefDetails ? "Hide" : "Expand"}
+                </span>
+              </button>
+
+              {showBriefDetails && (
+                <div className="mt-3 grid grid-cols-1 gap-2 border-t border-slate-200 pt-3 text-xs text-slate-600 sm:grid-cols-2">
+                  <div>
+                    Location:{" "}
+                    <span className="font-medium text-[#0F1E3D]">
+                      {input.location}
+                    </span>
+                  </div>
+                  <div>
+                    Hours:{" "}
+                    <span className="font-mono font-medium text-[#0F1E3D]">
+                      {input.startTime}–{input.endTime} ({input.durationHours}h)
+                    </span>
+                  </div>
+                  <div>
+                    Setting:{" "}
+                    <span className="font-medium text-[#0F1E3D]">
+                      {input.setting} (
+                      {input.venueBooked ? "Booked" : "Needed"})
+                    </span>
+                  </div>
+                  <div>
+                    Food:{" "}
+                    <span className="font-medium text-[#0F1E3D]">
+                      {input.foodType} ({input.mealsNeeded.join(", ") || "None"})
+                    </span>
+                  </div>
+                  <div>
+                    Seating &amp; AV:{" "}
+                    <span className="font-medium text-[#0F1E3D]">
+                      {input.seatingStyle} · {input.avAndLivestream}
+                    </span>
+                  </div>
+                  <div>
+                    Staff &amp; Logistics:{" "}
+                    <span className="font-medium text-[#0F1E3D]">
+                      {input.volunteersCount} staff ·{" "}
+                      {input.securityNeeded ? "Security" : "No security"} ·{" "}
+                      {input.parkingNeeded ? "Parking" : "No parking"}
+                    </span>
+                  </div>
                 </div>
-                <div>
-                  Hours:{" "}
-                  <span className="font-mono text-[#1A1A1A]">
-                    {input.startTime}–{input.endTime} ({input.durationHours}h)
-                  </span>
-                </div>
-                <div>
-                  Setting:{" "}
-                  <span className="text-[#1A1A1A]">
-                    {input.setting} (
-                    {input.venueBooked ? "Venue booked" : "Venue needed"})
-                  </span>
-                </div>
-                <div>
-                  Catering:{" "}
-                  <span className="text-[#1A1A1A]">
-                    {input.foodType} ({input.mealsNeeded.join(", ") || "None"})
-                  </span>
-                </div>
-                <div>
-                  Seating &amp; AV:{" "}
-                  <span className="text-[#1A1A1A]">
-                    {input.seatingStyle} · {input.avAndLivestream}
-                  </span>
-                </div>
-                <div>
-                  Staff &amp; Logistics:{" "}
-                  <span className="text-[#1A1A1A]">
-                    {input.volunteersCount} staff ·{" "}
-                    {input.securityNeeded ? "Security" : "No security"} ·{" "}
-                    {input.parkingNeeded ? "Parking" : "No parking"}
-                  </span>
-                </div>
-              </div>
+              )}
             </div>
 
-            {/* Revision Diff + Flagged Issues */}
             <DiffAndIssuesBlock
               plans={plans}
               critiques={critiques}
@@ -337,64 +406,91 @@ export function PlanResultsPanel({
           </div>
         )}
 
-        {section === "schedule" && (
-          <div>
-            <div className="mb-4 border-b border-[#D8D1C3] pb-3">
-              <h2 className="font-serif text-xl font-medium text-[#1A1A1A]">
-                Schedule
-              </h2>
-              <p className="mt-0.5 text-xs text-[#5C574F]">
-                Timeline verified for zero overlapping slots.
+        {activeSection === "schedule" && plan && (
+          <div className="animate-fade-slide">
+            <div className="mb-4 border-b border-slate-100 pb-3">
+              <h2 className="text-lg font-semibold text-[#0F1E3D]">Schedule</h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Chronological run-sheet. Click &quot;Details&quot; on any block
+                to expand notes.
               </p>
             </div>
 
-            <ol className="relative ml-2 space-y-5 border-l border-[#D8D1C3] pl-6">
-              {plan.schedule.map((item) => (
-                <li key={item.id} className="relative">
-                  <span className="absolute -left-[29px] top-1.5 h-2 w-2 rounded-[2px] border border-[#3E5C76] bg-[#FBF9F4]" />
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <span className="font-mono text-xs font-medium text-[#3E5C76]">
-                      {item.startTime} – {item.endTime}
-                    </span>
-                    <span className="text-xs text-[#5C574F]">{item.owner}</span>
-                  </div>
-                  <div className="mt-0.5 text-sm font-medium text-[#1A1A1A]">
-                    {item.title}
-                  </div>
-                  {item.notes && (
-                    <p className="mt-0.5 text-xs leading-relaxed text-[#5C574F]">
-                      {item.notes}
-                    </p>
-                  )}
-                </li>
-              ))}
+            <ol className="relative ml-2 space-y-4 border-l-2 border-blue-100 pl-6">
+              {plan.schedule.map((item) => {
+                const isOpen = Boolean(openScheduleNotes[item.id]);
+                return (
+                  <li key={item.id} className="relative">
+                    <span className="absolute -left-[31px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-[#1E4EEB] bg-white" />
+                    <div className="rounded-xl border border-slate-200 bg-white p-3.5 transition hover:border-slate-300">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-baseline gap-3">
+                          <span className="font-mono text-xs font-semibold text-[#1E4EEB]">
+                            {item.startTime} – {item.endTime}
+                          </span>
+                          <span className="text-sm font-medium text-[#0F1E3D]">
+                            {item.title}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-3 text-xs">
+                          <span className="text-slate-500">{item.owner}</span>
+                          {item.notes && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setOpenScheduleNotes((p) => ({
+                                  ...p,
+                                  [item.id]: !p[item.id],
+                                }))
+                              }
+                              className="font-medium text-[#1E4EEB] hover:underline"
+                            >
+                              {isOpen ? "Hide" : "Details"}
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      {isOpen && item.notes && (
+                        <p className="mt-2 border-t border-slate-100 pt-2 text-xs text-slate-600">
+                          {item.notes}
+                        </p>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
             </ol>
           </div>
         )}
 
-        {section === "budget" && (
-          <div className="space-y-5">
-            <div className="border-b border-[#D8D1C3] pb-3">
-              <h2 className="font-serif text-xl font-medium text-[#1A1A1A]">
-                Budget Split
-              </h2>
-              <p className="mt-0.5 text-xs text-[#5C574F]">
-                Totals checked in Python code. Any unconfirmed allocation is
-                marked estimate.
-              </p>
+        {activeSection === "budget" && plan && (
+          <div className="animate-fade-slide space-y-5">
+            <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="text-lg font-semibold text-[#0F1E3D]">
+                  Budget Split
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Edit any amount directly to adjust your spend. Totals update
+                  live.
+                </p>
+              </div>
+              {savedVsV1 > 0 && (
+                <span className="rounded-md bg-emerald-50 px-2.5 py-1 font-mono text-xs font-medium text-emerald-700">
+                  Saved {formatMoney(savedVsV1, input.currency)} vs v1
+                </span>
+              )}
             </div>
 
             {/* Stacked Horizontal Bar */}
             <div>
               <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2 text-xs">
-                <span className="font-medium text-[#1A1A1A]">
-                  Category Share
+                <span className="font-medium text-[#0F1E3D]">
+                  Category Allocation
                 </span>
                 <span
-                  className={`font-mono ${
-                    isOverBudget
-                      ? "font-medium text-[#D9481C]"
-                      : "text-[#5C574F]"
+                  className={`font-mono font-medium ${
+                    isOverBudget ? "text-red-600" : "text-slate-600"
                   }`}
                 >
                   {formatMoney(plan.totalAllocated, input.currency)} /{" "}
@@ -404,29 +500,30 @@ export function PlanResultsPanel({
               </div>
 
               <div
-                className={`flex h-4 w-full overflow-hidden rounded-[4px] border ${
+                className={`flex h-4 w-full overflow-hidden rounded-full border ${
                   isOverBudget
-                    ? "border-[#D9481C] bg-[#FDF7F5]"
-                    : "border-[#D8D1C3] bg-[#EAE4D7]"
+                    ? "border-red-300 bg-red-50"
+                    : "border-slate-200 bg-slate-100"
                 }`}
               >
                 <div className="animate-bar-fill flex h-full w-full">
                   {plan.budgetSplit.map((b, i) => {
                     const denom = Math.max(input.budget, plan.totalAllocated);
-                    const widthPct = denom > 0 ? (b.allocatedAmount / denom) * 100 : 0;
+                    const widthPct =
+                      denom > 0 ? (b.allocatedAmount / denom) * 100 : 0;
                     return (
                       <div
                         key={b.id}
                         style={{
                           width: `${Math.max(1.5, widthPct)}%`,
                           backgroundColor: isOverBudget
-                            ? "#D9481C"
+                            ? "#DC2626"
                             : SEGMENT_COLORS[i % SEGMENT_COLORS.length],
                           opacity: isOverBudget
-                            ? Math.max(0.45, 1 - i * 0.1)
+                            ? Math.max(0.5, 1 - i * 0.08)
                             : 1,
                         }}
-                        className="h-full border-r border-[#FBF9F4] last:border-r-0 transition-all duration-500"
+                        className="h-full border-r border-white last:border-r-0 transition-all duration-300"
                         title={`${b.category}: ${formatMoney(b.allocatedAmount, input.currency)}`}
                       />
                     );
@@ -435,71 +532,104 @@ export function PlanResultsPanel({
               </div>
             </div>
 
-            {/* Budget Table */}
-            <div className="overflow-x-auto rounded-[4px] border border-[#D8D1C3]">
+            {/* Editable Budget Table */}
+            <div className="overflow-x-auto rounded-xl border border-slate-200">
               <table className="w-full border-collapse text-left text-sm">
-                <thead className="border-b border-[#D8D1C3] bg-[#F6F3EC] text-xs font-medium text-[#5C574F]">
+                <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
                   <tr>
-                    <th className="px-3.5 py-2.5">Category</th>
-                    <th className="px-3.5 py-2.5 text-right">Amount</th>
-                    <th className="px-3.5 py-2.5">Basis</th>
-                    <th className="px-3.5 py-2.5">Notes</th>
+                    <th className="px-4 py-2.5">Category</th>
+                    <th className="px-4 py-2.5 text-right">
+                      Amount ({input.currency})
+                    </th>
+                    <th className="px-4 py-2.5">Basis</th>
+                    <th className="px-4 py-2.5">Notes</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E5DFD3] text-xs">
+                <tbody className="divide-y divide-slate-100 text-xs">
                   {plan.budgetSplit.map((item, i) => {
-                    const badge = basisBadgeStyle(item.priceBasis);
+                    const pill = basisPill(item.priceBasis);
+                    const noteOpen = Boolean(openBudgetNotes[item.id]);
                     return (
-                      <tr key={item.id} className="bg-[#FBF9F4]">
-                        <td className="px-3.5 py-2.5 font-medium text-[#1A1A1A]">
+                      <tr key={item.id} className="bg-white hover:bg-slate-50/60">
+                        <td className="px-4 py-2.5 font-medium text-[#0F1E3D]">
                           <span className="inline-flex items-center gap-2">
                             <span
-                              className="inline-block h-2.5 w-2.5 rounded-[2px]"
+                              className="inline-block h-2.5 w-2.5 rounded-sm"
                               style={{
                                 backgroundColor: isOverBudget
-                                  ? "#D9481C"
+                                  ? "#DC2626"
                                   : SEGMENT_COLORS[i % SEGMENT_COLORS.length],
                               }}
                             />
                             {item.category}
                           </span>
                         </td>
-                        <td className="px-3.5 py-2.5 text-right font-mono text-[#1A1A1A]">
-                          {formatMoney(item.allocatedAmount, input.currency)}
+                        <td className="px-4 py-2 text-right">
+                          <input
+                            type="number"
+                            min={0}
+                            aria-label={`Amount for ${item.category}`}
+                            value={item.allocatedAmount}
+                            onChange={(e) =>
+                              onUpdateBudgetAmount(
+                                selectedVersionIndex,
+                                item.id,
+                                Math.max(0, Number(e.target.value))
+                              )
+                            }
+                            className="w-28 rounded-md border border-slate-200 bg-white px-2 py-1 text-right font-mono text-xs text-[#0F1E3D] focus:border-[#1E4EEB] focus:outline-none focus:ring-2 focus:ring-[#1E4EEB]/20"
+                          />
                         </td>
-                        <td className="px-3.5 py-2.5">
+                        <td className="px-4 py-2.5">
                           <span
-                            className={`inline-block rounded-[3px] border px-1.5 py-0.5 text-[11px] ${badge.cls}`}
+                            className={`inline-block rounded-md border px-2 py-0.5 text-[11px] font-medium ${pill.cls}`}
                           >
-                            {badge.label}
+                            {pill.label}
                           </span>
                         </td>
-                        <td className="px-3.5 py-2.5 text-[#5C574F]">
-                          {item.rationale}
+                        <td className="px-4 py-2.5 text-slate-600">
+                          {item.rationale ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setOpenBudgetNotes((p) => ({
+                                  ...p,
+                                  [item.id]: !p[item.id],
+                                }))
+                              }
+                              className="text-left hover:text-[#1E4EEB]"
+                            >
+                              {noteOpen
+                                ? item.rationale
+                                : `${item.rationale.slice(0, 46)}${item.rationale.length > 46 ? "..." : ""}`}
+                            </button>
+                          ) : (
+                            "—"
+                          )}
                         </td>
                       </tr>
                     );
                   })}
                 </tbody>
-                <tfoot className="border-t border-[#1A1A1A] bg-[#F6F3EC] text-xs font-medium text-[#1A1A1A]">
+                <tfoot className="border-t border-slate-300 bg-slate-50 text-xs font-semibold text-[#0F1E3D]">
                   <tr>
-                    <td className="px-3.5 py-2.5">Total Planned</td>
+                    <td className="px-4 py-2.5">Total Planned</td>
                     <td
-                      className={`px-3.5 py-2.5 text-right font-mono ${
-                        isOverBudget ? "text-[#D9481C]" : "text-[#1A1A1A]"
+                      className={`px-4 py-2.5 text-right font-mono ${
+                        isOverBudget ? "text-red-600" : "text-[#0F1E3D]"
                       }`}
                     >
                       {formatMoney(plan.totalAllocated, input.currency)}
                     </td>
-                    <td className="px-3.5 py-2.5" />
-                    <td className="px-3.5 py-2.5 font-mono font-normal">
+                    <td className="px-4 py-2.5" />
+                    <td className="px-4 py-2.5 font-mono font-medium">
                       {isOverBudget ? (
-                        <span className="text-[#D9481C]">
+                        <span className="text-red-600">
                           Over by{" "}
                           {formatMoney(Math.abs(remaining), input.currency)}
                         </span>
                       ) : (
-                        <span className="text-[#4D7259]">
+                        <span className="text-emerald-700">
                           Remaining: {formatMoney(remaining, input.currency)}
                         </span>
                       )}
@@ -511,34 +641,50 @@ export function PlanResultsPanel({
           </div>
         )}
 
-        {section === "checklist" && (
-          <div>
-            <div className="mb-4 flex items-baseline justify-between border-b border-[#D8D1C3] pb-3">
+        {activeSection === "checklist" && plan && (
+          <div className="animate-fade-slide">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
               <div>
-                <h2 className="font-serif text-xl font-medium text-[#1A1A1A]">
+                <h2 className="text-lg font-semibold text-[#0F1E3D]">
                   Checklist
                 </h2>
-                <p className="mt-0.5 text-xs text-[#5C574F]">
-                  Mark tasks complete as you prepare.
+                <p className="mt-0.5 text-xs text-slate-500">
+                  {completedCount} of {plan.checklist.length} done
                 </p>
               </div>
-              <span className="font-mono text-xs font-medium text-[#1A1A1A]">
-                {completedCount} of {plan.checklist.length} done
-              </span>
+
+              <div className="flex flex-wrap gap-1.5">
+                {(["All", "Pre-Event", "Day-Of", "Post-Event"] as const).map(
+                  (ph) => (
+                    <button
+                      key={ph}
+                      type="button"
+                      onClick={() => setPhaseFilter(ph)}
+                      className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
+                        phaseFilter === ph
+                          ? "bg-[#1E4EEB] text-white"
+                          : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                      }`}
+                    >
+                      {ph}
+                    </button>
+                  )
+                )}
+              </div>
             </div>
 
-            <div className="divide-y divide-[#E5DFD3] rounded-[4px] border border-[#D8D1C3] bg-[#FBF9F4]">
-              {plan.checklist.map((item) => {
-                const phaseColor =
+            <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white">
+              {filteredChecklist.map((item) => {
+                const phaseCls =
                   item.phase === "Day-Of"
-                    ? "bg-[#EAF0F5] text-[#3E5C76]"
+                    ? "bg-blue-50 text-[#1E4EEB]"
                     : item.phase === "Post-Event"
-                      ? "bg-[#EBF2ED] text-[#4D7259]"
-                      : "bg-[#F7EFE1] text-[#8F641D]";
+                      ? "bg-emerald-50 text-emerald-700"
+                      : "bg-amber-50 text-amber-800";
                 return (
                   <label
                     key={item.id}
-                    className="flex cursor-pointer items-start gap-3 px-3.5 py-3 hover:bg-[#F6F3EC]"
+                    className="flex cursor-pointer items-start gap-3 px-4 py-3 transition hover:bg-slate-50"
                   >
                     <input
                       type="checkbox"
@@ -546,21 +692,21 @@ export function PlanResultsPanel({
                       onChange={() =>
                         onToggleChecklist(selectedVersionIndex, item.id)
                       }
-                      className="mt-0.5 h-4 w-4 rounded-[3px] accent-[#4D7259]"
+                      className="mt-0.5 h-4 w-4 rounded accent-[#1E4EEB]"
                     />
                     <div className="flex-1">
                       <div
                         className={`text-sm ${
                           item.completed
-                            ? "text-[#5C574F] line-through"
-                            : "text-[#1A1A1A]"
+                            ? "text-slate-400 line-through"
+                            : "text-[#0F1E3D]"
                         }`}
                       >
                         {item.task}
                       </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#5C574F]">
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
                         <span
-                          className={`rounded-[3px] px-1.5 py-0.5 text-[11px] ${phaseColor}`}
+                          className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${phaseCls}`}
                         >
                           {item.phase}
                         </span>
@@ -575,69 +721,91 @@ export function PlanResultsPanel({
           </div>
         )}
 
-        {section === "vendors" && (
-          <div className="space-y-4">
-            <div className="border-b border-[#D8D1C3] pb-3">
-              <h2 className="font-serif text-xl font-medium text-[#1A1A1A]">
-                Vendors &amp; Sources
+        {activeSection === "vendors" && (
+          <div className="animate-fade-slide space-y-4">
+            <div className="border-b border-slate-100 pb-3">
+              <h2 className="text-lg font-semibold text-[#0F1E3D]">
+                Vendors &amp; Quotes
               </h2>
-              <p className="mt-0.5 text-xs text-[#5C574F]">
-                Confirmed quotes from you or sourced from web search near{" "}
-                {input.location}.
+              <p className="mt-0.5 text-xs text-slate-500">
+                Real search results near {input.location}. You can edit any
+                estimated baseline amount below.
               </p>
             </div>
 
             {vendors.length === 0 ? (
-              <p className="text-sm text-[#5C574F]">
-                No vendor search items were recorded for this event.
+              <p className="text-sm text-slate-500">
+                No vendor entries recorded.
               </p>
             ) : (
-              <div className="space-y-4">
+              <div className="space-y-3">
                 {vendors.map((cat) => (
                   <div
                     key={cat.itemId}
-                    className="rounded-[4px] border border-[#D8D1C3] bg-[#F6F3EC] p-4"
+                    className="rounded-xl border border-slate-200 bg-slate-50/70 p-4"
                   >
-                    <div className="flex flex-wrap items-baseline justify-between gap-2">
-                      <h3 className="text-sm font-medium text-[#1A1A1A]">
-                        {cat.itemName}{" "}
-                        <span className="text-xs font-normal text-[#5C574F]">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="text-sm font-semibold text-[#0F1E3D]">
+                          {cat.itemName}
+                        </span>
+                        <span className="ml-2 text-xs text-slate-500">
                           ({cat.category})
                         </span>
-                      </h3>
-                      <span
-                        className={`rounded-[3px] px-2 py-0.5 text-[11px] ${
-                          cat.mode === "user-vendor"
-                            ? "bg-[#EBF2ED] text-[#4D7259]"
-                            : "bg-[#EAF0F5] text-[#3E5C76]"
-                        }`}
-                      >
-                        {cat.mode === "user-vendor"
-                          ? "Your vendor"
-                          : "Web search"}
-                      </span>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        {cat.estimatedAverage !== undefined && (
+                          <label className="flex items-center gap-1.5 text-xs text-slate-600">
+                            <span>Baseline ({input.currency}):</span>
+                            <input
+                              type="number"
+                              min={0}
+                              value={cat.estimatedAverage}
+                              onChange={(e) =>
+                                onUpdateVendorEstimate(
+                                  cat.itemId,
+                                  Math.max(0, Number(e.target.value))
+                                )
+                              }
+                              className="w-24 rounded-md border border-slate-300 bg-white px-2 py-1 text-right font-mono text-xs text-[#0F1E3D] focus:border-[#1E4EEB] focus:outline-none"
+                            />
+                          </label>
+                        )}
+                        <span
+                          className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${
+                            cat.mode === "user-vendor"
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-blue-50 text-[#1E4EEB]"
+                          }`}
+                        >
+                          {cat.mode === "user-vendor"
+                            ? "Your vendor"
+                            : "Web search"}
+                        </span>
+                      </div>
                     </div>
 
                     {cat.suggestions.length === 0 ? (
-                      <p className="mt-2 text-xs text-[#5C574F]">
+                      <p className="mt-2 text-xs text-slate-600">
                         {cat.searchNote ||
-                          "No search results found — price not found, please confirm with the vendor."}
+                          "No search results found — please confirm with a local vendor."}
                       </p>
                     ) : (
                       <ul className="mt-2.5 space-y-2">
                         {cat.suggestions.map((v, idx) => (
                           <li
                             key={idx}
-                            className="rounded-[4px] border border-[#E2DDD1] bg-[#FBF9F4] p-3 text-xs"
+                            className="rounded-lg border border-slate-200 bg-white p-3 text-xs"
                           >
                             <div className="flex flex-wrap items-baseline justify-between gap-2">
-                              <span className="font-medium text-[#1A1A1A]">
+                              <span className="font-medium text-[#0F1E3D]">
                                 {v.vendorName}
                               </span>
-                              <span className="font-mono text-[#1A1A1A]">
+                              <span className="font-mono text-[#0F1E3D]">
                                 {v.priceRange}
                                 {v.isEstimate && (
-                                  <span className="ml-1.5 rounded-[3px] bg-[#F7EFE1] px-1.5 py-0.5 font-sans text-[10px] text-[#8F641D]">
+                                  <span className="ml-1.5 rounded bg-amber-50 px-1.5 py-0.5 font-sans text-[10px] font-medium text-amber-800">
                                     estimate
                                   </span>
                                 )}
@@ -649,12 +817,12 @@ export function PlanResultsPanel({
                                 href={v.sourceUrl}
                                 target="_blank"
                                 rel="noreferrer"
-                                className="mt-1 inline-block break-all text-[11px] text-[#3E5C76] underline"
+                                className="mt-1 inline-block break-all text-[11px] text-[#1E4EEB] hover:underline"
                               >
                                 {v.sourceTitle || v.sourceUrl}
                               </a>
                             ) : (
-                              <div className="mt-1 text-[11px] text-[#5C574F]">
+                              <div className="mt-1 text-[11px] text-slate-500">
                                 {v.sourceTitle}
                               </div>
                             )}
@@ -669,12 +837,13 @@ export function PlanResultsPanel({
           </div>
         )}
 
-        {section === "agent-log" && (
+        {activeSection === "view-run" && (
           <AgentPipelinePanel
             activeAgent={activeAgent}
             logs={logs}
             plans={plans}
             critiques={critiques}
+            budgetLimit={input.budget}
             currency={input.currency}
             showDiffSection={true}
           />
