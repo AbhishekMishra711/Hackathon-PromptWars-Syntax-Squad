@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "The Agent Trio — AI Event Planner | PromptWars",
+  title: "AI Event Planner",
   description:
-    "Three collaborating AI agents (Mastermind, Workhorse, Devil's Advocate) craft, audit, and refine your event schedule, budget split, and checklist.",
+    "Plan an event schedule, budget, and checklist with Mastermind, Workhorse, and Devil's Advocate.",
 };
 
 export default function RootLayout({
@@ -13,10 +13,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
-      <body className="min-h-screen antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
-        {children}
-      </body>
+    <html lang="en">
+      <body className="min-h-screen antialiased">{children}</body>
     </html>
   );
 }

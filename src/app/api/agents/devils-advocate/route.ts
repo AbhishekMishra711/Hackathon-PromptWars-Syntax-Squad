@@ -1,19 +1,19 @@
 import { NextResponse } from "next/server";
 import { runDevilsAdvocateAgent } from "@/lib/agents";
-import type { EventInput, EventPlan, MastermindOutput } from "@/types/planner";
+import type { AuditIssue, EventInput, EventPlan } from "@/types/planner";
 
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as {
       input?: EventInput;
-      mastermind?: MastermindOutput;
       plan?: EventPlan;
       round?: number;
+      pythonIssues?: AuditIssue[];
     };
 
-    if (!body?.input || !body?.mastermind || !body?.plan) {
+    if (!body?.input || !body?.plan) {
       return NextResponse.json(
-        { error: "Missing input, mastermind, or plan payload." },
+        { error: "Missing input or plan payload." },
         { status: 400 }
       );
     }
@@ -21,9 +21,9 @@ export async function POST(request: Request) {
     const round = typeof body.round === "number" ? body.round : 1;
     const result = await runDevilsAdvocateAgent(
       body.input,
-      body.mastermind,
       body.plan,
-      round
+      round,
+      body.pythonIssues
     );
     return NextResponse.json(result);
   } catch (err) {

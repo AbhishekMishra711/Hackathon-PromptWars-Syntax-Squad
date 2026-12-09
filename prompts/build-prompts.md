@@ -1,7 +1,5 @@
 # My Build Prompts
 
-Verbatim prompts used by the participant while designing and building this project.
-
 ## Prompt 1
 ```text
 hhello bhai suno na maine aaj ek solo hakathon me participate kiya hai, you know last time bhi maine kiya tha hack2skill wale me , jisme maine sheat sathi bnaaya thah, vaise hi iss baar bhi maine kiya hai iss baar na something aur ps diya hu hai 
@@ -61,4 +59,9 @@ Repo me prompts/ folder rakho jisme saare agent prompts aur meri diye hue build 
 ## Prompt 11
 ```text
 listen that folder will conytain my prompts not yourd
+```
+
+## Prompt 12
+```text
+Make the UI simple and clean. Light or neutral theme, one accent color, no gradients, glows or badges. Remove fake scores (X/100). The Devil's Advocate should show only a list of concrete issues (what's wrong, what the fix is). Keep agent messages to 1-2 lines. Remove buzzwords. Verify budget sum and schedule overlaps in Python code, not with the LLM. Final output tabs: Schedule, Budget (table), Checklist.
 ```

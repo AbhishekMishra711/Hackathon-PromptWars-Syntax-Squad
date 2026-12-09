@@ -14,15 +14,13 @@ export interface MastermindTask {
   title: string;
   assignedTo: "Workhorse";
   category: "Schedule" | "Budget" | "Checklist" | "Risk";
-  priority: "High" | "Medium" | "Low";
   instructions: string;
 }
 
 export interface MastermindOutput {
-  strategySummary: string;
+  summary: string;
   perGuestBudget: number;
   daysUntilEvent: number;
-  constraints: string[];
   tasks: MastermindTask[];
 }
 
@@ -48,7 +46,6 @@ export interface ChecklistItem {
   task: string;
   phase: "Pre-Event" | "Day-Of" | "Post-Event";
   deadline: string;
-  priority: "Critical" | "High" | "Medium";
   owner: string;
   completed?: boolean;
 }
@@ -65,17 +62,13 @@ export interface EventPlan {
 
 export interface AuditIssue {
   id: string;
-  severity: "Critical" | "Warning";
-  area: "Budget" | "Schedule" | "Checklist" | "Feasibility";
-  description: string;
-  fixInstruction: string;
-  source: "DeterministicCheck" | "DevilsAdvocateAI";
+  problem: string;
+  fix: string;
+  source?: "PythonValidator" | "DevilsAdvocate";
 }
 
 export interface DevilsAdvocateOutput {
   approved: boolean;
-  readinessScore: number;
-  verdictSummary: string;
   issues: AuditIssue[];
   sendBackToWorkhorse: boolean;
   revisionBrief: string;
@@ -85,10 +78,7 @@ export type AgentName = "Mastermind" | "Workhorse" | "Devil's Advocate" | "Syste
 
 export interface AgentLogEntry {
   id: string;
-  timestamp: string;
   agent: AgentName;
-  action: string;
-  detail: string;
-  status: "working" | "done" | "sent_back" | "approved" | "error";
+  message: string;
   round?: number;
 }
