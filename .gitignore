@@ -12,6 +12,10 @@ __pycache__/
 venv/
 dist/
 build/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
 
 # Environment & Secrets
 .env
