@@ -1,10 +1,12 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState } from "react";
 import {
   DEFAULT_PRESETS,
   EventBriefForm,
 } from "@/components/EventBriefForm";
+import { HeroShowcase } from "@/components/HeroShowcase";
 import {
   PlanResultsPanel,
   type WorkspaceSection,
@@ -496,9 +498,9 @@ export default function HomePage() {
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[#F8FAFC] text-[#0F1E3D]">
-      {/* Roomier Header with Larger Logo */}
+      {/* Roomy Header with Navigation Links */}
       <header className="shrink-0 border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 sm:px-6 sm:py-5">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-3.5 sm:px-6 sm:py-4">
           <button
             type="button"
             onClick={() => setStage("landing")}
@@ -514,7 +516,19 @@ export default function HomePage() {
             </span>
           </button>
 
-          <nav aria-label="Primary" className="flex items-center gap-3">
+          <nav aria-label="Primary" className="flex items-center gap-4 sm:gap-6">
+            <div className="hidden items-center gap-5 text-xs font-medium text-slate-600 md:flex">
+              <Link href="/about" className="transition hover:text-[#1E4EEB]">
+                About Us
+              </Link>
+              <Link href="/terms" className="transition hover:text-[#1E4EEB]">
+                Terms &amp; Conditions
+              </Link>
+              <Link href="/privacy" className="transition hover:text-[#1E4EEB]">
+                Privacy Policy
+              </Link>
+            </div>
+
             {hasExistingPlan && stage !== "results" && (
               <button
                 type="button"
@@ -538,12 +552,12 @@ export default function HomePage() {
       </header>
 
       {/* Main Content Area */}
-      <main className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col overflow-y-auto px-5 py-5">
+      <main className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col overflow-y-auto px-5 py-3.5 sm:py-4">
         {stage === "landing" && (
-          <div className="flex min-h-full flex-col justify-between gap-6">
-            {/* Hero Section */}
-            <section className="grid grid-cols-1 items-center gap-8 rounded-2xl border border-slate-200 bg-white p-6 sm:p-10 lg:grid-cols-[1.05fr_0.95fr]">
-              <div className="space-y-5">
+          <div className="flex min-h-full flex-col justify-between gap-4">
+            {/* Hero Section sized to fit cleanly above the fold */}
+            <section className="grid flex-1 grid-cols-1 items-center gap-6 rounded-2xl border border-slate-200 bg-white px-6 py-5 sm:px-9 sm:py-6 lg:grid-cols-[1.08fr_0.92fr]">
+              <div className="space-y-4">
                 <span className="inline-block rounded-lg bg-blue-50 px-3 py-1 text-xs font-semibold text-[#1E4EEB]">
                   Event Planning Workspace
                 </span>
@@ -557,20 +571,20 @@ export default function HomePage() {
                   exports a clean Word or PDF run-sheet.
                 </p>
 
-                <div className="flex flex-wrap items-center gap-3 pt-1">
+                <div className="flex flex-wrap items-center gap-2.5 pt-1">
                   {hasExistingPlan ? (
                     <>
                       <button
                         type="button"
                         onClick={() => setStage("results")}
-                        className="rounded-xl bg-[#1E4EEB] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#173DC2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/40"
+                        className="rounded-xl bg-[#1E4EEB] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-[#173DC2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/40"
                       >
                         Continue your plan
                       </button>
                       <button
                         type="button"
                         onClick={() => setStage("form")}
-                        className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-[#0F1E3D] transition hover:border-[#1E4EEB] hover:bg-blue-50 hover:text-[#1E4EEB]"
+                        className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold text-[#0F1E3D] transition hover:border-[#1E4EEB] hover:bg-blue-50 hover:text-[#1E4EEB]"
                       >
                         Start a new event
                       </button>
@@ -580,7 +594,7 @@ export default function HomePage() {
                       <button
                         type="button"
                         onClick={() => setStage("form")}
-                        className="rounded-xl bg-[#1E4EEB] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#173DC2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/40"
+                        className="rounded-xl bg-[#1E4EEB] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-[#173DC2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/40"
                       >
                         Start Planning
                       </button>
@@ -589,7 +603,7 @@ export default function HomePage() {
                           key={preset.label}
                           type="button"
                           onClick={() => startWithPreset(preset.data)}
-                          className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-medium text-slate-700 transition hover:border-[#1E4EEB] hover:bg-blue-50 hover:text-[#1E4EEB]"
+                          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 transition hover:border-[#1E4EEB] hover:bg-blue-50 hover:text-[#1E4EEB]"
                         >
                           Try {preset.label}
                         </button>
@@ -599,49 +613,69 @@ export default function HomePage() {
                 </div>
               </div>
 
-              <div className="flex justify-center">
-                <img
-                  src="/hero-eventwise.svg"
-                  alt="Eventwise schedule, budget, and checklist overview"
-                  className="w-full max-w-md rounded-xl border border-slate-100"
-                />
-              </div>
+              <HeroShowcase />
             </section>
 
-            {/* Compact 3-Step Strip */}
-            <section className="grid grid-cols-1 gap-4 md:grid-cols-3">
-              <div className="rounded-xl border border-slate-200 bg-white p-4">
-                <div className="font-mono text-xs font-semibold text-[#1E4EEB]">
-                  01 · Brief
+            {/* Compact 3-Step Strip with Visual Icons */}
+            <section className="grid shrink-0 grid-cols-1 gap-3.5 md:grid-cols-3">
+              <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3.5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-[#1E4EEB]">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <rect x="4" y="4" width="16" height="16" rx="3" stroke="currentColor" strokeWidth="2" />
+                    <path d="M8 9H16M8 13H14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                  </svg>
                 </div>
-                <div className="mt-1 text-sm font-semibold text-[#0F1E3D]">
-                  Set budget, guests &amp; venue
+                <div>
+                  <div className="font-mono text-[11px] font-semibold text-[#1E4EEB]">
+                    01 · Brief
+                  </div>
+                  <div className="text-sm font-semibold text-[#0F1E3D]">
+                    Set budget, guests &amp; venue
+                  </div>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Visible defaults before anything runs.
+                  </p>
                 </div>
-                <p className="mt-1 text-xs text-slate-500">
-                  All assumptions and defaults stay visible before anything runs.
-                </p>
               </div>
-              <div className="rounded-xl border border-slate-200 bg-white p-4">
-                <div className="font-mono text-xs font-semibold text-amber-600">
-                  02 · Vendors
+
+              <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3.5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <circle cx="11" cy="11" r="6" stroke="currentColor" strokeWidth="2" />
+                    <path d="M16 16L20 20" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                  </svg>
                 </div>
-                <div className="mt-1 text-sm font-semibold text-[#0F1E3D]">
-                  Review search results &amp; pick
+                <div>
+                  <div className="font-mono text-[11px] font-semibold text-amber-600">
+                    02 · Vendors
+                  </div>
+                  <div className="text-sm font-semibold text-[#0F1E3D]">
+                    Review search results &amp; pick
+                  </div>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Pick real local vendors or add yours.
+                  </p>
                 </div>
-                <p className="mt-1 text-xs text-slate-500">
-                  Pick from real local search options or enter your own vendor.
-                </p>
               </div>
-              <div className="rounded-xl border border-slate-200 bg-white p-4">
-                <div className="font-mono text-xs font-semibold text-emerald-700">
-                  03 · Verify &amp; Export
+
+              <div className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-3.5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                    <circle cx="12" cy="12" r="8" stroke="currentColor" strokeWidth="2" />
+                    <path d="M9 12L11 14L15 10" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
                 </div>
-                <div className="mt-1 text-sm font-semibold text-[#0F1E3D]">
-                  Catch flaws &amp; trim waste
+                <div>
+                  <div className="font-mono text-[11px] font-semibold text-emerald-700">
+                    03 · Verify &amp; Export
+                  </div>
+                  <div className="text-sm font-semibold text-[#0F1E3D]">
+                    Catch flaws &amp; trim waste
+                  </div>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Python checks math; export Word or PDF.
+                  </p>
                 </div>
-                <p className="mt-1 text-xs text-slate-500">
-                  Code validates sums and overlaps; export clean Word or PDF.
-                </p>
               </div>
             </section>
           </div>
@@ -714,9 +748,23 @@ export default function HomePage() {
 
       {/* Footer */}
       <footer className="shrink-0 border-t border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-2.5 text-xs text-slate-500">
-          <span className="font-semibold text-[#0F1E3D]">Eventwise</span>
-          <span>Built for PromptWars x Syntax Squad</span>
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-2.5 text-xs text-slate-500">
+          <div className="flex items-center gap-3">
+            <span className="font-semibold text-[#0F1E3D]">Eventwise</span>
+            <span>·</span>
+            <span>Built for PromptWars x Syntax Squad</span>
+          </div>
+          <div className="flex items-center gap-4">
+            <Link href="/about" className="transition hover:text-[#1E4EEB]">
+              About Us
+            </Link>
+            <Link href="/terms" className="transition hover:text-[#1E4EEB]">
+              Terms &amp; Conditions
+            </Link>
+            <Link href="/privacy" className="transition hover:text-[#1E4EEB]">
+              Privacy Policy
+            </Link>
+          </div>
         </div>
       </footer>
     </div>

@@ -114,3 +114,12 @@ Fix search quality, border rendering, and documentation:
 - Filter out irrelevant search hits (like Google Photos or login pages), clearly state when verified local vendors are not found, and always show and pass realistic city-scaled average estimates when clicking Continue.
 - Fix tapered border glitches caused by thick one-sided borders on rounded cards by switching to clean uniform borders and top accent strips/dots.
 ```
+
+
+## Prompt 19
+```text
+Landing page & legal navigation updates:
+- Create additional layered hero visuals that auto-slide on the right side of the hero section.
+- Tighten landing page spacing so the header, hero, 3-step strip, and footer fit comfortably inside a single viewport without vertical scrolling.
+- Add About Us, Terms & Conditions, and Privacy Policy links to both the header and footer with dedicated pages.
+```
