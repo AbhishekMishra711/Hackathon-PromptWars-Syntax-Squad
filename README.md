@@ -44,12 +44,9 @@ flowchart LR
 
 ## Key Prompts
 
-All agent system/user prompt templates and user build prompts are stored in the [`prompts/`](./prompts) directory:
+The participant's verbatim build prompts are saved in [`prompts/build-prompts.md`](./prompts/build-prompts.md).
 
-- **Mastermind Prompt:** [`prompts/mastermind-agent.md`](./prompts/mastermind-agent.md) — Role, JSON schema, and constraint/task delegation prompt.
-- **Workhorse Prompt:** [`prompts/workhorse-agent.md`](./prompts/workhorse-agent.md) — Execution rules (`budget <= cap`, zero-overlap `HH:MM` schedule, phased checklist) and revision-loop prompt.
-- **Devil's Advocate Prompt:** [`prompts/devils-advocate-agent.md`](./prompts/devils-advocate-agent.md) — Strict auditing prompt paired with deterministic validation checks.
-- **Build Prompts Log:** [`prompts/build-prompts.md`](./prompts/build-prompts.md) — User build prompts and architecture iterations (secrets redacted).
+The runtime agent system prompts for the three collaborating agents (**Mastermind**, **Workhorse**, and **Devil's Advocate**) live in [`src/lib/agents.ts`](./src/lib/agents.ts) alongside deterministic validation in [`src/lib/validation.ts`](./src/lib/validation.ts).
 
 ---
 
