@@ -530,9 +530,25 @@ export function AgentPipelinePanel({
               Agent Workflow
             </span>
             {activeInfo ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-medium text-[#1E4EEB]">
-                <span className="h-1.5 w-1.5 animate-ping rounded-full bg-[#1E4EEB]" />
-                {activeInfo.label} active
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${
+                  isBuilderActive
+                    ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                    : isReviewerActive
+                      ? "border-amber-200 bg-amber-50 text-amber-800"
+                      : "border-blue-200 bg-blue-50 text-[#1E4EEB]"
+                }`}
+              >
+                <span
+                  className={`h-1.5 w-1.5 animate-pulse rounded-full ${
+                    isBuilderActive
+                      ? "bg-emerald-600"
+                      : isReviewerActive
+                        ? "bg-amber-600"
+                        : "bg-[#1E4EEB]"
+                  }`}
+                />
+                Working now: {activeInfo.label}
               </span>
             ) : latestCritique?.approved ? (
               <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
@@ -557,19 +573,21 @@ export function AgentPipelinePanel({
         <div className="grid grid-cols-1 items-center gap-1 md:grid-cols-[1fr_52px_1fr_52px_1fr]">
           {/* Node 1: Planner */}
           <div
-            className={
+            className={`transition-all duration-300 ${
               isPlannerActive
-                ? "thinking-border-wrap rounded-2xl p-[1.5px]"
-                : "rounded-2xl"
-            }
+                ? "thinking-border-wrap scale-[1.015] rounded-2xl p-[2px] ring-4 ring-blue-500/10"
+                : activeAgent
+                  ? "rounded-2xl opacity-55"
+                  : "rounded-2xl"
+            }`}
           >
             <div
-              className={`rounded-[14px] border bg-white p-3.5 transition ${
+              className={`rounded-[14px] border p-3.5 transition ${
                 isPlannerActive
-                  ? "border-transparent"
+                  ? "border-transparent bg-gradient-to-b from-blue-50/50 to-white"
                   : plannerDone
-                    ? "border-blue-200/80"
-                    : "border-slate-200/80"
+                    ? "border-blue-200/80 bg-white"
+                    : "border-slate-200/80 bg-white"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
@@ -608,7 +626,8 @@ export function AgentPipelinePanel({
                 </div>
 
                 {isPlannerActive && activeAgent ? (
-                  <span className="font-mono text-[11px] font-semibold text-[#1E4EEB]">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#1E4EEB]">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#1E4EEB]" />
                     <LiveElapsed startedAt={activeAgent.startedAt} />
                   </span>
                 ) : plannerDone ? (
@@ -650,26 +669,25 @@ export function AgentPipelinePanel({
             </div>
           </div>
 
-          <ConnectorStream
-            flowing={isPlannerActive || isBuilderActive}
-            completed={plannerDone}
-          />
+          <ConnectorStream flowing={isBuilderActive} completed={plannerDone} />
 
           {/* Node 2: Builder */}
           <div
-            className={
+            className={`transition-all duration-300 ${
               isBuilderActive
-                ? "thinking-border-wrap rounded-2xl p-[1.5px]"
-                : "rounded-2xl"
-            }
+                ? "thinking-border-wrap scale-[1.015] rounded-2xl p-[2px] ring-4 ring-emerald-500/10"
+                : activeAgent
+                  ? "rounded-2xl opacity-55"
+                  : "rounded-2xl"
+            }`}
           >
             <div
-              className={`rounded-[14px] border bg-white p-3.5 transition ${
+              className={`rounded-[14px] border p-3.5 transition ${
                 isBuilderActive
-                  ? "border-transparent"
+                  ? "border-transparent bg-gradient-to-b from-emerald-50/50 to-white"
                   : builderDone
-                    ? "border-emerald-200/80"
-                    : "border-slate-200/80"
+                    ? "border-emerald-200/80 bg-white"
+                    : "border-slate-200/80 bg-white"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
@@ -722,7 +740,8 @@ export function AgentPipelinePanel({
                 </div>
 
                 {isBuilderActive && activeAgent ? (
-                  <span className="font-mono text-[11px] font-semibold text-emerald-700">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-700">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-600" />
                     <LiveElapsed startedAt={activeAgent.startedAt} />
                   </span>
                 ) : builderDone ? (
@@ -766,27 +785,29 @@ export function AgentPipelinePanel({
           </div>
 
           <ConnectorStream
-            flowing={isBuilderActive || isReviewerActive}
+            flowing={isReviewerActive}
             completed={builderDone && reviewerDone}
           />
 
           {/* Node 3: Reviewer */}
           <div
-            className={
+            className={`transition-all duration-300 ${
               isReviewerActive
-                ? "thinking-border-wrap rounded-2xl p-[1.5px]"
-                : "rounded-2xl"
-            }
+                ? "thinking-border-wrap scale-[1.015] rounded-2xl p-[2px] ring-4 ring-amber-500/10"
+                : activeAgent
+                  ? "rounded-2xl opacity-55"
+                  : "rounded-2xl"
+            }`}
           >
             <div
-              className={`rounded-[14px] border bg-white p-3.5 transition ${
+              className={`rounded-[14px] border p-3.5 transition ${
                 isReviewerActive
-                  ? "border-transparent"
+                  ? "border-transparent bg-gradient-to-b from-amber-50/50 to-white"
                   : latestCritique?.approved
-                    ? "border-emerald-200/80"
+                    ? "border-emerald-200/80 bg-white"
                     : reviewerDone
-                      ? "border-rose-200/80"
-                      : "border-slate-200/80"
+                      ? "border-rose-200/80 bg-white"
+                      : "border-slate-200/80 bg-white"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
@@ -829,7 +850,8 @@ export function AgentPipelinePanel({
                 </div>
 
                 {isReviewerActive && activeAgent ? (
-                  <span className="font-mono text-[11px] font-semibold text-amber-700">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-amber-800">
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-600" />
                     <LiveElapsed startedAt={activeAgent.startedAt} />
                   </span>
                 ) : reviewerDone ? (
@@ -915,6 +937,13 @@ export function AgentPipelinePanel({
               role={activeInfo.role}
               message={sanitizeAgentText(activeAgent.message)}
               startedAt={activeAgent.startedAt}
+              accent={
+                isBuilderActive
+                  ? "emerald"
+                  : isReviewerActive
+                    ? "amber"
+                    : "blue"
+              }
             />
           </div>
         )}

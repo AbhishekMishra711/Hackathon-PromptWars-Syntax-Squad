@@ -8,7 +8,26 @@ interface ThinkingCardProps {
   message: string;
   startedAt: number;
   steps?: string[];
+  accent?: "blue" | "emerald" | "amber";
 }
+
+const ACCENT_MAP = {
+  blue: {
+    dot: "bg-[#1E4EEB]",
+    pill: "bg-blue-50 text-[#1E4EEB]",
+    bar: "from-[#1E4EEB] via-blue-400 to-[#1E4EEB]",
+  },
+  emerald: {
+    dot: "bg-emerald-600",
+    pill: "bg-emerald-50 text-emerald-700",
+    bar: "from-emerald-600 via-emerald-400 to-emerald-600",
+  },
+  amber: {
+    dot: "bg-amber-600",
+    pill: "bg-amber-50 text-amber-800",
+    bar: "from-amber-500 via-amber-400 to-amber-500",
+  },
+};
 
 function getDefaultSteps(title: string): string[] {
   const lower = title.toLowerCase();
@@ -50,8 +69,10 @@ export function ThinkingCard({
   message,
   startedAt,
   steps,
+  accent = "blue",
 }: ThinkingCardProps) {
   const [elapsed, setElapsed] = useState(0);
+  const tone = ACCENT_MAP[accent];
 
   useEffect(() => {
     setElapsed((Date.now() - startedAt) / 1000);
@@ -77,12 +98,18 @@ export function ThinkingCard({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm">
             <span className="relative flex h-2.5 w-2.5">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#1E4EEB] opacity-55" />
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#1E4EEB]" />
+              <span
+                className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-55 ${tone.dot}`}
+              />
+              <span
+                className={`relative inline-flex h-2.5 w-2.5 rounded-full ${tone.dot}`}
+              />
             </span>
             <span className="font-semibold text-[#16233B]">{title}</span>
             {role && (
-              <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-medium text-[#1E4EEB]">
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${tone.pill}`}
+              >
                 {role}
               </span>
             )}
@@ -98,7 +125,7 @@ export function ThinkingCard({
         <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
           <div
             style={{ width: `${progressPct}%` }}
-            className="h-full rounded-full bg-gradient-to-r from-[#1E4EEB] via-blue-400 to-[#1E4EEB] transition-[width] duration-700 ease-out"
+            className={`h-full rounded-full bg-gradient-to-r transition-[width] duration-700 ease-out ${tone.bar}`}
           />
         </div>
 
@@ -124,7 +151,7 @@ export function ThinkingCard({
                   </span>
                 ) : active ? (
                   <span className="flex h-4 w-4 shrink-0 items-center justify-center">
-                    <span className="h-2 w-2 animate-pulse rounded-full bg-[#1E4EEB]" />
+                    <span className={`h-2 w-2 animate-pulse rounded-full ${tone.dot}`} />
                   </span>
                 ) : (
                   <span className="flex h-4 w-4 shrink-0 items-center justify-center">
