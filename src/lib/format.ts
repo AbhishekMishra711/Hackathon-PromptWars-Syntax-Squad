@@ -1,20 +1,30 @@
 import type { AgentName, CurrencyCode } from "@/types/planner";
 
-/** Map internal agent identifiers to plain, friendly labels for the UI. */
+/** Map internal agent identifiers to clean, intuitive one-word names. */
 export function friendlyAssistantInfo(agent: AgentName): {
   label: string;
   role: string;
 } {
   switch (agent) {
     case "Mastermind":
-      return { label: "Event Planner", role: "Analyzing requirements" };
+      return { label: "Planner", role: "Scoping" };
     case "Workhorse":
-      return { label: "Schedule & Budget Builder", role: "Creating draft" };
+      return { label: "Builder", role: "Drafting" };
     case "Devil's Advocate":
-      return { label: "Quality Checker", role: "Checking math & timing" };
+      return { label: "Reviewer", role: "Checking" };
     default:
-      return { label: "Eventwise", role: "Update" };
+      return { label: "Eventwise", role: "System" };
   }
+}
+
+/** Replace internal codenames inside stored or generated messages with clean labels. */
+export function sanitizeAgentText(text: string): string {
+  return text
+    .replace(/\bMastermind\b/gi, "Planner")
+    .replace(/\bWorkhorse\b/gi, "Builder")
+    .replace(/\bDevil['’]s Advocate\b/gi, "Reviewer")
+    .replace(/\bRound\s+(\d+)/gi, "Pass $1")
+    .replace(/\bcontingency buffer\b/gi, "safety buffer");
 }
 
 /** Format an integer or decimal amount with its currency symbol. */

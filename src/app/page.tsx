@@ -224,7 +224,7 @@ export default function HomePage() {
     try {
       setActiveAgent({
         name: "Mastermind",
-        role: "Event Planner",
+        role: "Scoping",
         message: "Reviewing your event details and figuring out what vendors are needed...",
         startedAt: t0,
       });
@@ -476,7 +476,7 @@ export default function HomePage() {
         const tWork = Date.now();
         setActiveAgent({
           name: "Workhorse",
-          role: "Schedule & Budget Builder",
+          role: "Drafting",
           message:
             round === 1
               ? "Creating your schedule, budget breakdown, and checklist..."
@@ -520,7 +520,7 @@ export default function HomePage() {
         const tDa = Date.now();
         setActiveAgent({
           name: "Devil's Advocate",
-          role: "Quality Checker",
+          role: "Checking",
           message: `Checking Draft ${round} for budget limits, time overlaps, and smooth logistics...`,
           startedAt: tDa,
         });
@@ -670,7 +670,7 @@ export default function HomePage() {
       const tWork = Date.now();
       setActiveAgent({
         name: "Workhorse",
-        role: "Schedule & Budget Builder",
+        role: "Drafting",
         message: `Updating your plan to create Draft ${nextVersion}...`,
         startedAt: tWork,
       });
@@ -708,7 +708,7 @@ export default function HomePage() {
       const tDa = Date.now();
       setActiveAgent({
         name: "Devil's Advocate",
-        role: "Quality Checker",
+        role: "Checking",
         message: `Checking Draft ${nextVersion} timings and budget totals...`,
         startedAt: tDa,
       });

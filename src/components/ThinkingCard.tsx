@@ -26,7 +26,11 @@ function getDefaultSteps(title: string): string[] {
       "Preparing baseline cost estimates",
     ];
   }
-  if (lower.includes("checker") || lower.includes("devil")) {
+  if (
+    lower.includes("reviewer") ||
+    lower.includes("checker") ||
+    lower.includes("devil")
+  ) {
     return [
       "Verifying budget totals and time gaps in code",
       "Checking meal and guest cost realism",

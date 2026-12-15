@@ -40,10 +40,10 @@ export default function AboutPage() {
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-slate-600">
               Eventwise turns your event details into a checked plan using three
-              focused steps: Event Planner breaks down what you need, Schedule &amp;
-              Budget Builder searches local vendors and builds your timeline,
-              budget, and checklist, and Quality Checker verifies the math in
-              code to catch issues before you finalize.
+              focused agents: <strong>Planner</strong> breaks down what you
+              need, <strong>Builder</strong> searches local vendors and creates
+              your timeline, budget, and checklist, and <strong>Reviewer</strong>{" "}
+              verifies the math in code to catch issues before you finalize.
             </p>
           </div>
 

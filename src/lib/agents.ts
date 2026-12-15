@@ -43,10 +43,10 @@ export async function runMastermindAgent(
   const daysUntilEvent = computeDaysUntil(input.date);
   const perGuestBudget = Math.round(input.budget / Math.max(1, input.guests));
 
-  const systemPrompt = `You are the Event Planner assistant.
-Analyze all event details and break the work into 4-6 clear tasks for the Schedule & Budget Builder.
+  const systemPrompt = `You are the Planner agent.
+Analyze all event details and break the work into 4-6 clear tasks for the Builder agent.
 Also list the concrete rental or vendor items needed for this event in "requiredRentals" (only include items that actually apply — e.g. skip Venue if venueBooked is true, skip Catering if foodType is None and mealsNeeded is empty, include Tent/Canopy if Outdoor/Hybrid, include Chairs/Seating if needed, Sound/AV if avAndLivestream is not None, Decor, Photography if not None).
-Keep "summary" to 1-2 short plain sentences written in friendly everyday English (avoid internal code names).
+Keep "summary" to 1-2 short plain sentences written in friendly everyday English — refer to yourself as "Planner" and the next stage as "Builder" (never use internal codenames).
 Provide 3-5 factual "reasoningSteps" describing what you considered (guest count, per-guest budget, indoor/outdoor, meals, AV, lead time) and what you decided and why.
 
 Return ONLY valid JSON:
@@ -131,7 +131,7 @@ export async function runWorkhorseAgent(
       ? revisionContext.version
       : 1;
 
-  const systemPrompt = `You are the Schedule & Budget Builder assistant. Complete the planner's tasks to produce a practical Schedule, Budget Split, and Checklist in plain everyday English.
+  const systemPrompt = `You are the Builder agent. Complete the Planner's tasks to produce a practical Schedule, Budget Split, and Checklist in plain everyday English (never use internal codenames).
 CRITICAL RULES:
 1. Budget Ceiling & Smart Savings:
    - Total of all "allocatedAmount" in budgetSplit MUST be <= ${input.budget} (${input.currency}) and MUST include a Contingency Buffer category around ${input.contingencyPercent}% of the planned spend (or budget).
@@ -338,10 +338,10 @@ export async function runDevilsAdvocateAgent(
     precomputedPythonIssues ??
     (await runPythonValidator(input, plan)).issues;
 
-  const systemPrompt = `You are the Quality Checker assistant, reviewing the event plan for real practical mistakes in plain everyday English.
+  const systemPrompt = `You are the Reviewer agent, auditing the event plan for real practical mistakes in plain everyday English (refer to Planner / Builder / Reviewer only).
 Check the plan for real operational mistakes:
 - Unrealistic per-guest food/venue budgets for ${input.guests} guests in ${input.location}
-- Unnecessary budget padding: if the event budget is generous for ${input.guests} guests (or venue/vendors are in-house) and Workhorse padded categories just to hit 100% of ${input.currency} ${input.budget}, flag the padded line(s) with a realistic reduction so the organizer saves money where possible.
+- Unnecessary budget padding: if the event budget is generous for ${input.guests} guests (or venue/vendors are in-house) and Builder padded categories just to hit 100% of ${input.currency} ${input.budget}, flag the padded line(s) with a realistic reduction so the organizer saves money where possible.
 - Missing items requested in the brief (e.g., ${input.setting} weather backup, ${input.avAndLivestream}, ${input.photography}, parking=${input.parkingNeeded}, security=${input.securityNeeded}, accessibility="${input.accessibilityNeeds}")
 - Tight transitions or missing setup/registration time
 

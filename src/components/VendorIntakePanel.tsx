@@ -244,8 +244,8 @@ export function VendorIntakePanel({
       {isBusy && busyStartedAt && (
         <div className="mt-4">
           <ThinkingCard
-            title="Vendor Finder"
-            role="Live Search"
+            title="Search"
+            role="Vendors"
             message={`Looking up local options and typical pricing near ${location}...`}
             steps={[
               `Searching local vendors in ${location}`,

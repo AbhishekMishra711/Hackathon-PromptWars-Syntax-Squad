@@ -865,8 +865,8 @@ export function EventBriefForm({
 
         {isBusy && busyStartedAt && (
           <ThinkingCard
-            title="Event Planner"
-            role="Planning"
+            title="Planner"
+            role="Scoping"
             message={`Reviewing your ${input.eventType} details and figuring out what vendors you'll need...`}
             steps={[
               "Reading guest count, budget, and timing",

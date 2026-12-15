@@ -157,3 +157,46 @@ textarea {
   text-align: left;
   animation: ellipsisDots 1.2s steps(1, end) infinite;
 }
+
+@keyframes flowDash {
+  to {
+    stroke-dashoffset: -24;
+  }
+}
+
+@keyframes scanSweep {
+  0%,
+  100% {
+    transform: translateY(0%);
+    opacity: 0.75;
+  }
+  50% {
+    transform: translateY(100%);
+    opacity: 1;
+  }
+}
+
+@keyframes buildBlock {
+  0%,
+  100% {
+    transform: scaleX(0.72);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+.animate-flow-dash {
+  animation: flowDash 1s linear infinite;
+}
+
+.animate-scan-beam {
+  animation: scanSweep 1.6s ease-in-out infinite;
+}
+
+.animate-build-block {
+  transform-origin: left center;
+  animation: buildBlock 1.3s ease-in-out infinite;
+}
