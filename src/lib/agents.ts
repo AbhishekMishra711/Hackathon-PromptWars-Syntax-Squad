@@ -112,15 +112,24 @@ ${summarizeInputBrief(input)}`;
 
 export async function runWorkhorseAgent(
   input: EventInput,
-  mastermind: MastermindOutput,
+  mastermind: MastermindOutput | null,
   vendorResults: VendorCategoryResult[],
   revisionContext?: {
     previousPlan: EventPlan;
     critique: DevilsAdvocateOutput;
     version: number;
+  },
+  userAdjustment?: {
+    instruction: string;
+    previousPlan: EventPlan;
+    version: number;
   }
 ): Promise<{ output: EventPlan; modelUsed: string }> {
-  const version = revisionContext ? revisionContext.version : 1;
+  const version = userAdjustment
+    ? userAdjustment.version
+    : revisionContext
+      ? revisionContext.version
+      : 1;
 
   const systemPrompt = `You are Workhorse, the execution specialist. Complete Mastermind's tasks to produce a practical Schedule, Budget Split, and Checklist.
 CRITICAL RULES:
@@ -186,8 +195,23 @@ Return ONLY valid JSON:
           .join("\n")
       : "No vendor records provided; label unconfirmed allocations as estimate.";
 
-  const userPrompt = revisionContext
-    ? `Fix Version ${revisionContext.previousPlan.version} for this event:
+  const userPrompt = userAdjustment
+    ? `Apply the organizer's live adjustment request to Version ${userAdjustment.previousPlan.version} and produce Version ${version}.
+Keep every unaffected session, vendor quote, and checklist item consistent, resolve any cascading time shifts so there are ZERO schedule overlaps, keep totalAllocated <= ${input.budget} (${input.currency}), and list the exact changes made in "changesApplied".
+
+Organizer's Adjustment Request:
+"${userAdjustment.instruction}"
+
+Event Brief:
+${summarizeInputBrief(input)}
+
+Vendor Inputs & Search Results:
+${vendorContextText}
+
+Current Plan (v${userAdjustment.previousPlan.version}):
+${JSON.stringify(userAdjustment.previousPlan)}`
+    : revisionContext
+      ? `Fix Version ${revisionContext.previousPlan.version} for this event:
 ${summarizeInputBrief(input)}
 
 Vendor Inputs & Search Results:
@@ -200,14 +224,14 @@ ${revisionContext.critique.issues
 
 Previous Plan (v${revisionContext.previousPlan.version}):
 ${JSON.stringify(revisionContext.previousPlan)}`
-    : `Create Version 1 for this event:
+      : `Create Version 1 for this event:
 ${summarizeInputBrief(input)}
 
 Vendor Inputs & Search Results:
 ${vendorContextText}
 
 Tasks from Mastermind:
-${mastermind.tasks.map((t, i) => `${i + 1}. [${t.category}] ${t.title}: ${t.instructions}`).join("\n")}`;
+${(mastermind?.tasks ?? []).map((t, i) => `${i + 1}. [${t.category}] ${t.title}: ${t.instructions}`).join("\n")}`;
 
   const { data, modelUsed } = await callGeminiJson<EventPlan>({
     systemPrompt,

@@ -207,4 +207,12 @@ test("agent prompts instruct Workhorse and Devil's Advocate to save surplus budg
   const src = fs.readFileSync(path.join(ROOT, "src/lib/agents.ts"), "utf8");
   assert.match(src, /Do NOT blindly burn 100%/);
   assert.match(src, /saves money/);
+  assert.match(src, /userAdjustment/);
+});
+
+test("vendor search disambiguates city/locality and blocks job listings", () => {
+  const src = fs.readFileSync(path.join(ROOT, "src/lib/vendor-search.ts"), "utf8");
+  assert.match(src, /extractCityParts/);
+  assert.match(src, /naukri\.com/);
+  assert.match(src, /STRICT RULES:/);
 });

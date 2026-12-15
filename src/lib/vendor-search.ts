@@ -32,6 +32,9 @@ const BLOCKED_DOMAINS = [
   "github.com",
   "amazon.",
   "flipkart.",
+  "naukri.com",
+  "indeed.",
+  "glassdoor.",
 ];
 
 const BLOCKED_URL_FRAGMENTS = [
@@ -56,27 +59,43 @@ export function isRelevantVendorHit(hit: RawSearchHit): boolean {
   return true;
 }
 
+function extractCityParts(location: string): {
+  city: string;
+  locality: string;
+} {
+  const parts = String(location || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return {
+    city: parts[0] || location.trim(),
+    locality: parts.slice(1).join(" "),
+  };
+}
+
 function buildVendorQuery(itemName: string, location: string): string {
+  const { city, locality } = extractCityParts(location);
+  const geo = locality ? `"${city}" ${locality}` : `"${city}"`;
   const lower = itemName.toLowerCase();
   if (/cater|food|snack|meal|lunch|dinner|beverage/.test(lower)) {
-    return `event caterers in ${location} price per plate`;
+    return `event caterers ${geo} price per plate packages`;
   }
   if (/photo|video|media|camera/.test(lower)) {
-    return `event photographer videographer in ${location} packages price`;
+    return `event photographer videographer ${geo} packages pricing`;
   }
   if (/decor|stage|flower|atmosphere|theme/.test(lower)) {
-    return `event decorators stage decoration in ${location} cost`;
+    return `event stage decoration decorators ${geo} package cost`;
   }
   if (/sound|av|audio|mic|projector|livestream|lighting/.test(lower)) {
-    return `sound system AV equipment rental for events in ${location} price`;
+    return `sound system DJ projector AV rental events ${geo} price`;
   }
   if (/venue|hall|auditorium|banquet/.test(lower)) {
-    return `banquet hall event venue booking in ${location} price`;
+    return `banquet hall event venue ${geo} booking cost`;
   }
   if (/chair|table|furniture|tent|canopy|seating/.test(lower)) {
-    return `event chairs tables tent rental in ${location} price`;
+    return `event chairs tables tent rental ${geo} price`;
   }
-  return `${itemName} event vendor services in ${location} price`;
+  return `${itemName} event vendors services ${geo} price`;
 }
 
 function decodeHtml(str: string): string {
@@ -123,7 +142,10 @@ function extractBingUrl(rawHref: string): string {
   }
 }
 
-async function searchWithTavily(query: string): Promise<RawSearchHit[]> {
+async function searchWithTavily(
+  query: string,
+  cityHint?: string
+): Promise<RawSearchHit[]> {
   const apiKey = process.env.TAVILY_API_KEY?.trim();
   if (!apiKey) return [];
 
@@ -134,7 +156,7 @@ async function searchWithTavily(query: string): Promise<RawSearchHit[]> {
     body: JSON.stringify({
       api_key: apiKey,
       query,
-      max_results: 8,
+      max_results: 10,
       search_depth: "basic",
     }),
   });
@@ -142,14 +164,31 @@ async function searchWithTavily(query: string): Promise<RawSearchHit[]> {
   const data = (await res.json()) as {
     results?: Array<{ title?: string; url?: string; content?: string }>;
   };
-  return (data.results || [])
+
+  const cityLower = cityHint?.toLowerCase().trim() || "";
+  const cleaned = (data.results || [])
     .map((r) => ({
       title: String(r.title || "").trim(),
       url: String(r.url || "").trim(),
       snippet: String(r.content || "").replace(/\s+/g, " ").trim().slice(0, 650),
     }))
-    .filter(isRelevantVendorHit)
-    .slice(0, 6);
+    .filter(isRelevantVendorHit);
+
+  if (cityLower) {
+    cleaned.sort((a, b) => {
+      const aMatch =
+        a.title.toLowerCase().includes(cityLower) ||
+        a.url.toLowerCase().includes(cityLower) ||
+        a.snippet.toLowerCase().includes(cityLower);
+      const bMatch =
+        b.title.toLowerCase().includes(cityLower) ||
+        b.url.toLowerCase().includes(cityLower) ||
+        b.snippet.toLowerCase().includes(cityLower);
+      return Number(bMatch) - Number(aMatch);
+    });
+  }
+
+  return cleaned.slice(0, 7);
 }
 
 async function searchWithDuckDuckGo(query: string): Promise<RawSearchHit[]> {
@@ -335,11 +374,23 @@ async function runRealWebSearch(
   hits: RawSearchHit[];
   provider: string;
 }> {
+  const { city, locality } = extractCityParts(location);
   const query = buildVendorQuery(itemName, location);
 
   if (process.env.TAVILY_API_KEY?.trim()) {
     try {
-      const tavilyHits = await searchWithTavily(query);
+      let tavilyHits = await searchWithTavily(query, city);
+      if (tavilyHits.length < 2 && locality) {
+        const broaderHits = await searchWithTavily(
+          buildVendorQuery(itemName, city),
+          city
+        );
+        const seen = new Set(tavilyHits.map((h) => h.url));
+        tavilyHits = [
+          ...tavilyHits,
+          ...broaderHits.filter((h) => !seen.has(h.url)),
+        ].slice(0, 7);
+      }
       if (tavilyHits.length > 0) {
         return { hits: tavilyHits, provider: "Tavily" };
       }
@@ -470,11 +521,11 @@ export async function resolveVendorsForItems(params: {
 
     const systemPrompt = `You extract ONLY genuine local event vendor options from search results.
 STRICT RULES:
-1. Pick 2 or 3 options ONLY from SEARCH_RESULTS that are genuinely relevant to "${item.itemName}" (${item.category}) for events. Reject and ignore any login pages, generic apps (like Google Photos), social feeds, or off-topic pages. If NONE of the search results are relevant event vendors, return "suggestions": [].
-2. "sourceUrl" MUST match one of the exact "url" strings in SEARCH_RESULTS.
+1. GEOGRAPHY & RELEVANCE: The event is in "${params.location}". Pick 2 or 3 options ONLY from SEARCH_RESULTS that serve "${params.location}" and are relevant to "${item.itemName}" (${item.category}). REJECT any result belonging to a clearly different city (e.g., Bengaluru/HSR/Delhi when the event is in Pune), job postings, login pages, Google Photos, or off-topic pages.
+2. "sourceUrl" MUST match one of the exact "url" strings in SEARCH_RESULTS. If a snippet lists a specific local vendor name with rates in "${params.location}", you may use that vendor name alongside the source's exact "url".
 3. "priceRange": Extract a tight realistic price range ONLY if a price/rate appears in that result's title or snippet. If NO price appears in that snippet, write: "price not found, please confirm with the vendor".
-4. ALWAYS provide "estimatedAverage" (single positive integer in ${params.currency}) representing a realistic average total cost for ${item.itemName} for ${params.guests} guests in ${params.location} (within a ${params.currency} ${budgetCap} event budget).
-5. Set "isEstimate" to true if the price is unconfirmed or approximate.
+4. ACCURATE "estimatedAverage": Provide a single positive integer in ${params.currency} for ${item.itemName} for ${params.guests} guests in ${params.location}. If snippets show a per-plate/per-guest rate (e.g., 350/plate), multiply appropriately by ${params.guests} guests (within practical bounds of a ${params.currency} ${budgetCap} budget).
+5. Set "isEstimate" to true if the price is per-plate/unconfirmed or approximate.
 
 Return ONLY valid JSON:
 {

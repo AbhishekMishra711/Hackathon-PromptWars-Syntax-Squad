@@ -6,6 +6,7 @@ import {
   DiffAndIssuesBlock,
 } from "@/components/AgentPipelinePanel";
 import { EventCalendarView } from "@/components/EventCalendarView";
+import { ThinkingCard } from "@/components/ThinkingCard";
 import { buildGoogleCalendarUrl } from "@/lib/calendar";
 import { formatMoney, isSafeHttpUrl } from "@/lib/format";
 import type {
@@ -52,6 +53,9 @@ interface PlanResultsPanelProps {
   onChangeSection: (sec: WorkspaceSection) => void;
   isBusy: boolean;
   onEditBrief: () => void;
+  onAdjustPlan?: (instruction: string) => Promise<void> | void;
+  savedAtLabel?: string | null;
+  adjustError?: string | null;
 }
 
 const SEGMENT_COLORS = [
@@ -100,9 +104,13 @@ export function PlanResultsPanel({
   onChangeSection,
   isBusy,
   onEditBrief,
+  onAdjustPlan,
+  savedAtLabel,
+  adjustError,
 }: PlanResultsPanelProps) {
   const [exportOpen, setExportOpen] = useState(false);
   const [showBriefDetails, setShowBriefDetails] = useState(false);
+  const [adjustPrompt, setAdjustPrompt] = useState("");
   const [openScheduleNotes, setOpenScheduleNotes] = useState<
     Record<string, boolean>
   >({});
@@ -337,6 +345,13 @@ export function PlanResultsPanel({
             </div>
           )}
 
+          {savedAtLabel && (
+            <div className="flex items-center justify-between rounded-lg bg-emerald-50/70 px-2.5 py-1 text-[11px] text-emerald-700">
+              <span>Auto-saved</span>
+              <span className="font-mono">{savedAtLabel}</span>
+            </div>
+          )}
+
           <button
             type="button"
             disabled={isBusy}
@@ -438,6 +453,84 @@ export function PlanResultsPanel({
                 </div>
               </div>
             </div>
+
+            {/* Ask Agents to Adjust */}
+            {onAdjustPlan && (
+              <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-xs font-semibold text-[#0F1E3D]">
+                      Ask Agents to Adjust
+                    </h3>
+                    <p className="text-[11px] text-slate-500">
+                      Request a live schedule tweak, meal change, or budget trim — creates a verified new version.
+                    </p>
+                  </div>
+                </div>
+
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const clean = adjustPrompt.trim();
+                    if (!clean || isBusy) return;
+                    setAdjustPrompt("");
+                    await onAdjustPlan(clean);
+                  }}
+                  className="mt-3 flex flex-col gap-2 sm:flex-row"
+                >
+                  <input
+                    type="text"
+                    disabled={isBusy}
+                    value={adjustPrompt}
+                    onChange={(e) => setAdjustPrompt(e.target.value)}
+                    placeholder="e.g. Shift keynote to 11:00 and trim decor spend by 20%"
+                    className="flex-1 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-[#0F1E3D] placeholder:text-slate-400 focus:border-[#1E4EEB] focus:outline-none focus:ring-2 focus:ring-[#1E4EEB]/20 disabled:opacity-60"
+                  />
+                  <button
+                    type="submit"
+                    disabled={isBusy || !adjustPrompt.trim()}
+                    className="shrink-0 rounded-lg bg-[#1E4EEB] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#173DC2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/40 disabled:opacity-50"
+                  >
+                    {isBusy ? "Adjusting..." : "Apply Adjustment"}
+                  </button>
+                </form>
+
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {[
+                    "Trim non-essential spend to save ~10%",
+                    "Add 15-min break buffers between sessions",
+                    "Shift schedule start 30 mins later",
+                  ].map((chip) => (
+                    <button
+                      key={chip}
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => setAdjustPrompt(chip)}
+                      className="rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] text-slate-600 transition hover:border-blue-300 hover:bg-blue-50 hover:text-[#1E4EEB] disabled:opacity-50"
+                    >
+                      {chip}
+                    </button>
+                  ))}
+                </div>
+
+                {activeAgent && (
+                  <div className="mt-3">
+                    <ThinkingCard
+                      title={activeAgent.name}
+                      role={activeAgent.role}
+                      message={activeAgent.message}
+                      startedAt={activeAgent.startedAt}
+                    />
+                  </div>
+                )}
+
+                {adjustError && (
+                  <p role="alert" className="mt-2 text-xs text-red-600">
+                    {adjustError}
+                  </p>
+                )}
+              </div>
+            )}
 
             {/* Collapsible Brief Details */}
             <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">

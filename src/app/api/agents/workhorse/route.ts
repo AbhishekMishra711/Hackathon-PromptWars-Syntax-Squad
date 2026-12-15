@@ -22,9 +22,19 @@ export async function POST(request: Request) {
         critique: DevilsAdvocateOutput;
         version: number;
       };
+      userAdjustment?: {
+        instruction: string;
+        previousPlan: EventPlan;
+        version: number;
+      };
     };
 
-    if (!body?.input || !body?.mastermind) {
+    const hasAdjustment = Boolean(
+      body?.userAdjustment?.instruction?.trim() &&
+        body?.userAdjustment?.previousPlan
+    );
+
+    if (!body?.input || (!body?.mastermind && !hasAdjustment)) {
       return NextResponse.json(
         { error: "Missing input or mastermind payload." },
         { status: 400 }
@@ -43,9 +53,10 @@ export async function POST(request: Request) {
 
     const result = await runWorkhorseAgent(
       body.input,
-      body.mastermind,
+      body.mastermind ?? null,
       Array.isArray(body.vendorResults) ? body.vendorResults : [],
-      body.revisionContext
+      body.revisionContext,
+      hasAdjustment ? body.userAdjustment : undefined
     );
     return NextResponse.json(result);
   } catch (err) {

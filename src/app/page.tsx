@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   DEFAULT_PRESETS,
   EventBriefForm,
@@ -26,6 +26,8 @@ import type {
 } from "@/types/planner";
 
 type AppStage = "landing" | "form" | "vendors" | "vendor-review" | "results";
+
+const STORAGE_KEY = "eventwise_workspace_v1";
 
 function nowMonoTime() {
   return new Date().toLocaleTimeString("en-GB", {
@@ -67,8 +69,84 @@ export default function HomePage() {
   const prefetchPromiseRef = useRef<Promise<VendorCategoryResult[]> | null>(
     null
   );
+  const hydratedRef = useRef(false);
+  const [savedAtLabel, setSavedAtLabel] = useState<string | null>(null);
 
   const hasExistingPlan = plans.length > 0;
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          input?: EventInput;
+          mastermind?: MastermindOutput | null;
+          vendors?: VendorCategoryResult[];
+          plans?: EventPlan[];
+          critiques?: DevilsAdvocateOutput[];
+          logs?: AgentLogEntry[];
+          selectedVersionIndex?: number;
+          activeSection?: WorkspaceSection;
+          savedAt?: string;
+        };
+        if (parsed?.input && Array.isArray(parsed.plans) && parsed.plans.length > 0) {
+          setInput(parsed.input);
+          if (parsed.mastermind !== undefined) setMastermind(parsed.mastermind);
+          if (Array.isArray(parsed.vendors)) setVendors(parsed.vendors);
+          setPlans(parsed.plans);
+          if (Array.isArray(parsed.critiques)) setCritiques(parsed.critiques);
+          if (Array.isArray(parsed.logs)) setLogs(parsed.logs);
+          if (typeof parsed.selectedVersionIndex === "number") {
+            setSelectedVersionIndex(
+              Math.min(
+                Math.max(0, parsed.selectedVersionIndex),
+                parsed.plans.length - 1
+              )
+            );
+          }
+          if (parsed.activeSection) setActiveSection(parsed.activeSection);
+          if (parsed.savedAt) setSavedAtLabel(parsed.savedAt);
+        }
+      }
+    } catch {
+      // Ignore corrupt or blocked localStorage
+    } finally {
+      hydratedRef.current = true;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!hydratedRef.current || plans.length === 0) return;
+    try {
+      const timeStr = nowMonoTime();
+      localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          input,
+          mastermind,
+          vendors,
+          plans,
+          critiques,
+          logs,
+          selectedVersionIndex,
+          activeSection,
+          savedAt: timeStr,
+        })
+      );
+      setSavedAtLabel(timeStr);
+    } catch {
+      // Ignore quota or private-browsing storage errors
+    }
+  }, [
+    input,
+    mastermind,
+    vendors,
+    plans,
+    critiques,
+    logs,
+    selectedVersionIndex,
+    activeSection,
+  ]);
 
   const pushLog = (entry: Omit<AgentLogEntry, "id" | "timestamp">) => {
     setLogs((prev) => [
@@ -496,6 +574,108 @@ export default function HomePage() {
     setStage("form");
   };
 
+  const handleAdjustPlan = async (instruction: string) => {
+    const clean = instruction.trim();
+    if (!clean || isBusy || plans.length === 0) return;
+
+    const basePlan = plans[selectedVersionIndex] ?? plans[plans.length - 1];
+    const nextVersion = (plans[plans.length - 1]?.version ?? plans.length) + 1;
+
+    setIsBusy(true);
+    setErrorMsg(null);
+    pushLog({
+      agent: "System",
+      role: "Organizer",
+      message: `Adjustment requested: "${clean}"`,
+    });
+
+    try {
+      const tWork = Date.now();
+      setActiveAgent({
+        name: "Workhorse",
+        role: "Builder",
+        message: `Applying adjustment to create v${nextVersion}...`,
+        startedAt: tWork,
+      });
+
+      const whRes = await postJson<{ output: EventPlan }>(
+        "/api/agents/workhorse",
+        {
+          input,
+          mastermind,
+          vendorResults: vendors,
+          userAdjustment: {
+            instruction: clean,
+            previousPlan: basePlan,
+            version: nextVersion,
+          },
+        }
+      );
+
+      const adjustedPlan = whRes.output;
+      setPlans((prev) => {
+        const next = [...prev, adjustedPlan];
+        setSelectedVersionIndex(next.length - 1);
+        return next;
+      });
+
+      pushLog({
+        agent: "Workhorse",
+        role: "Builder",
+        round: nextVersion,
+        durationSeconds: (Date.now() - tWork) / 1000,
+        reasoningSteps: adjustedPlan.reasoningSteps,
+        message: adjustedPlan.summary,
+      });
+
+      const tDa = Date.now();
+      setActiveAgent({
+        name: "Devil's Advocate",
+        role: "Reviewer",
+        message: `Verifying v${nextVersion} schedule timings and budget totals...`,
+        startedAt: tDa,
+      });
+
+      const pyIssues = await runOptionalVercelPythonCheck(input, adjustedPlan);
+      const daRes = await postJson<{ output: DevilsAdvocateOutput }>(
+        "/api/agents/devils-advocate",
+        {
+          input,
+          plan: adjustedPlan,
+          round: nextVersion,
+          pythonIssues: pyIssues,
+        }
+      );
+
+      const critique = daRes.output;
+      setCritiques((prev) => [...prev, critique]);
+      pushLog({
+        agent: "Devil's Advocate",
+        role: "Reviewer",
+        round: nextVersion,
+        flagged: critique.sendBackToWorkhorse,
+        durationSeconds: (Date.now() - tDa) / 1000,
+        reasoningSteps: critique.reasoningSteps,
+        message: critique.sendBackToWorkhorse
+          ? `Flagged ${critique.issues.length} issue(s) after adjustment.`
+          : critique.revisionBrief,
+      });
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Could not adjust plan.";
+      setErrorMsg(msg);
+      pushLog({
+        agent: "System",
+        role: "Eventwise",
+        flagged: true,
+        message: msg,
+      });
+    } finally {
+      setActiveAgent(null);
+      setIsBusy(false);
+    }
+  };
+
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[#F8FAFC] text-[#0F1E3D]">
       {/* Roomy Header: Logo Left, Links Centered, CTA Right */}
@@ -744,6 +924,9 @@ export default function HomePage() {
               onChangeSection={setActiveSection}
               isBusy={isBusy}
               onEditBrief={() => setStage("form")}
+              onAdjustPlan={handleAdjustPlan}
+              savedAtLabel={savedAtLabel}
+              adjustError={errorMsg}
             />
           </div>
         )}
