@@ -753,6 +753,28 @@ export default function HomePage() {
     }
   };
 
+  const handleDeletePlan = () => {
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // Ignore storage removal errors
+    }
+    setPlans([]);
+    setCritiques([]);
+    setLogs([]);
+    setVendors([]);
+    setMastermind(null);
+    setVendorIntake(null);
+    setSearchResults([]);
+    setSelectedVersionIndex(0);
+    setActiveSection("overview");
+    setSavedAtLabel(null);
+    setErrorMsg(null);
+    setPrefetchStatus("idle");
+    prefetchPromiseRef.current = null;
+    openStage("form");
+  };
+
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[#F8FAFC] text-[#0F1E3D]">
       {/* Roomy Frosted-Glass Header: blurs content behind it; slides in at finale */}
@@ -920,6 +942,7 @@ export default function HomePage() {
               onChangeSection={setActiveSection}
               isBusy={isBusy}
               onEditBrief={() => setStage("form")}
+              onDeletePlan={handleDeletePlan}
               onAdjustPlan={handleAdjustPlan}
               savedAtLabel={savedAtLabel}
               adjustError={errorMsg}

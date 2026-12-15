@@ -222,3 +222,15 @@ test("NumericInput strips leading zeros cleanly when typing", () => {
   const src = fs.readFileSync(path.join(ROOT, "src/components/NumericInput.tsx"), "utf8");
   assert.match(src, /replace\(\/\^0\+\(\?=\\d\)\//);
 });
+
+test("exporters produce workbook blank checkboxes for unchecked items and keep SMTP credentials server-side", () => {
+  const exportersSrc = fs.readFileSync(path.join(ROOT, "src/lib/exporters.ts"), "utf8");
+  assert.match(exportersSrc, /drawVectorCheckbox/);
+  assert.match(exportersSrc, /c\.completed \? "☑" : "☐"/);
+
+  const emailSrc = fs.readFileSync(path.join(ROOT, "src/app/api/email/send-plan/route.ts"), "utf8");
+  assert.match(emailSrc, /process\.env\.GMAIL_USER/);
+  assert.match(emailSrc, /process\.env\.GMAIL_APP_PASSWORD/);
+  assert.equal(/xctrgdhwnggpdhed/.test(emailSrc), false);
+  assert.equal(/xctrgdhwnggpdhed/.test(exportersSrc), false);
+});

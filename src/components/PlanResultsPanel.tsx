@@ -58,6 +58,7 @@ interface PlanResultsPanelProps {
   onChangeSection: (sec: WorkspaceSection) => void;
   isBusy: boolean;
   onEditBrief: () => void;
+  onDeletePlan?: () => void;
   onAdjustPlan?: (instruction: string) => Promise<void> | void;
   savedAtLabel?: string | null;
   adjustError?: string | null;
@@ -109,11 +110,20 @@ export function PlanResultsPanel({
   onChangeSection,
   isBusy,
   onEditBrief,
+  onDeletePlan,
   onAdjustPlan,
   savedAtLabel,
   adjustError,
 }: PlanResultsPanelProps) {
   const [exportOpen, setExportOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [emailModalOpen, setEmailModalOpen] = useState(false);
+  const [emailTo, setEmailTo] = useState("");
+  const [emailNote, setEmailNote] = useState("");
+  const [emailStatus, setEmailStatus] = useState<
+    "idle" | "sending" | "sent" | "error"
+  >("idle");
+  const [emailFeedback, setEmailFeedback] = useState<string | null>(null);
   const [showBriefDetails, setShowBriefDetails] = useState(false);
   const [adjustPrompt, setAdjustPrompt] = useState("");
   const [openScheduleNotes, setOpenScheduleNotes] = useState<
@@ -174,6 +184,79 @@ export function PlanResultsPanel({
     firstPlan && plan && plans.length > 1
       ? firstPlan.totalAllocated - plan.totalAllocated
       : 0;
+
+  const handleSendPlanEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!plan || emailStatus === "sending") return;
+    const cleanEmail = emailTo.trim();
+    if (!cleanEmail) {
+      setEmailStatus("error");
+      setEmailFeedback("Please enter an email address.");
+      return;
+    }
+
+    setEmailStatus("sending");
+    setEmailFeedback(null);
+
+    try {
+      const {
+        buildDocxBlob,
+        buildIcsFile,
+        buildPdfBlob,
+        blobToBase64,
+        safeFileSlug,
+      } = await import("@/lib/exporters");
+
+      const [pdfOut, docxOut] = await Promise.all([
+        buildPdfBlob(input, plan, vendors),
+        buildDocxBlob(input, plan, vendors),
+      ]);
+      const icsOut = buildIcsFile(input, plan);
+
+      const [pdfBase64, docxBase64] = await Promise.all([
+        blobToBase64(pdfOut.blob),
+        blobToBase64(docxOut.blob),
+      ]);
+
+      const res = await fetch("/api/email/send-plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          toEmail: cleanEmail,
+          note: emailNote.trim(),
+          eventType: input.eventType,
+          date: input.date,
+          location: input.location,
+          guests: input.guests,
+          budgetSummary: `${formatMoney(plan.totalAllocated, input.currency)} planned of ${formatMoney(input.budget, input.currency)}`,
+          filenameStem: `eventwise-${safeFileSlug(input.eventType)}-workbook-v${plan.version}`,
+          pdfBase64,
+          docxBase64,
+          icsContent: icsOut.content,
+        }),
+      });
+
+      const data = (await res.json()) as {
+        error?: string;
+        toEmail?: string;
+        attachedFiles?: string[];
+      };
+
+      if (!res.ok) {
+        throw new Error(data.error || "Could not send email.");
+      }
+
+      setEmailStatus("sent");
+      setEmailFeedback(
+        `Sent PDF, Word, and Calendar files to ${data.toEmail || cleanEmail}.`
+      );
+    } catch (err) {
+      setEmailStatus("error");
+      setEmailFeedback(
+        err instanceof Error ? err.message : "Could not send email."
+      );
+    }
+  };
 
   const navItems: Array<{ id: WorkspaceSection; label: string; meta?: string }> = [
     { id: "overview", label: "Summary" },
@@ -322,7 +405,7 @@ export function PlanResultsPanel({
                     }}
                     className="block w-full rounded-md px-2.5 py-1.5 text-left text-[#16233B] transition hover:bg-blue-50 hover:text-[#1E4EEB]"
                   >
-                    Word document (.docx)
+                    Word workbook (.docx)
                   </button>
                   <button
                     type="button"
@@ -335,7 +418,7 @@ export function PlanResultsPanel({
                     }}
                     className="block w-full rounded-md px-2.5 py-1.5 text-left text-[#16233B] transition hover:bg-blue-50 hover:text-[#1E4EEB]"
                   >
-                    PDF summary (.pdf)
+                    PDF workbook (.pdf)
                   </button>
                   <button
                     type="button"
@@ -359,6 +442,19 @@ export function PlanResultsPanel({
                   >
                     Add to Google Calendar ↗
                   </a>
+                  <div className="my-1 border-t border-slate-100" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setExportOpen(false);
+                      setEmailStatus("idle");
+                      setEmailFeedback(null);
+                      setEmailModalOpen(true);
+                    }}
+                    className="block w-full rounded-md px-2.5 py-1.5 text-left font-medium text-[#1E4EEB] transition hover:bg-blue-50"
+                  >
+                    Email kit (PDF, Word, .ics)
+                  </button>
                 </div>
               )}
             </div>
@@ -372,6 +468,44 @@ export function PlanResultsPanel({
           >
             Edit Details
           </button>
+
+          {onDeletePlan && plan && (
+            !confirmDelete ? (
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => setConfirmDelete(true)}
+                className="w-full rounded-lg border border-transparent px-3 py-1.5 text-xs font-medium text-rose-600 transition hover:border-rose-200 hover:bg-rose-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/30 disabled:opacity-50"
+              >
+                Delete Plan
+              </button>
+            ) : (
+              <div className="rounded-lg border border-rose-200 bg-rose-50/60 p-2 text-center">
+                <div className="text-[11px] font-medium text-rose-800">
+                  Delete current plan?
+                </div>
+                <div className="mt-1.5 flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmDelete(false);
+                      onDeletePlan();
+                    }}
+                    className="flex-1 rounded-md bg-rose-600 px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-rose-700"
+                  >
+                    Yes, delete
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(false)}
+                    className="flex-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-600 transition hover:bg-slate-50"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            )
+          )}
         </div>
       </aside>
 
@@ -1050,6 +1184,119 @@ export function PlanResultsPanel({
           </div>
         )}
       </div>
+
+      {emailModalOpen && plan && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Email Eventwise Plan"
+          onClick={() => setEmailModalOpen(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 p-4 backdrop-blur-sm"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="animate-fade-slide w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl"
+          >
+            <div className="flex items-start justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-base font-semibold text-[#16233B]">
+                  Email Event Workbook
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Sends your printable PDF, Word (.docx), and Calendar (.ics) files directly.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEmailModalOpen(false)}
+                aria-label="Close email dialog"
+                className="rounded-lg border border-slate-200 px-2 py-1 text-xs text-slate-500 hover:bg-slate-50"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleSendPlanEmail} className="mt-4 space-y-3">
+              <div>
+                <label
+                  htmlFor="email-recipient"
+                  className="mb-1 block text-xs font-medium text-slate-700"
+                >
+                  Recipient Email
+                </label>
+                <input
+                  id="email-recipient"
+                  type="email"
+                  required
+                  value={emailTo}
+                  onChange={(e) => setEmailTo(e.target.value)}
+                  placeholder="you@example.com"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-[#16233B] focus:border-[#1E4EEB] focus:outline-none focus:ring-2 focus:ring-[#1E4EEB]/20"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="email-note"
+                  className="mb-1 block text-xs font-medium text-slate-700"
+                >
+                  Note (optional)
+                </label>
+                <input
+                  id="email-note"
+                  type="text"
+                  value={emailNote}
+                  onChange={(e) => setEmailNote(e.target.value)}
+                  placeholder="e.g. Final event runbook for Saturday's team briefing"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-[#16233B] focus:border-[#1E4EEB] focus:outline-none focus:ring-2 focus:ring-[#1E4EEB]/20"
+                />
+              </div>
+
+              <div className="flex flex-wrap gap-1.5 text-[11px]">
+                <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-slate-600">
+                  PDF Workbook
+                </span>
+                <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-slate-600">
+                  Word (.docx)
+                </span>
+                <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-slate-600">
+                  Calendar (.ics)
+                </span>
+              </div>
+
+              {emailFeedback && (
+                <div
+                  role="alert"
+                  className={`rounded-lg border px-3 py-2 text-xs ${
+                    emailStatus === "sent"
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                      : "border-rose-200 bg-rose-50 text-rose-700"
+                  }`}
+                >
+                  {emailFeedback}
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setEmailModalOpen(false)}
+                  className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                >
+                  Close
+                </button>
+                <button
+                  type="submit"
+                  disabled={emailStatus === "sending"}
+                  className="rounded-lg bg-[#1E4EEB] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#173DC2] disabled:opacity-60"
+                >
+                  {emailStatus === "sending" ? "Sending..." : "Send Email"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
