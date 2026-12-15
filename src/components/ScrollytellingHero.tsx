@@ -18,7 +18,6 @@ interface ScrollytellingHeroProps {
   hasExistingPlan: boolean;
   onStartPlanning: () => void;
   onContinuePlan: () => void;
-  onSkipToLauncher: () => void;
   onProgressChange?: (progress: number) => void;
 }
 
@@ -47,7 +46,6 @@ export function ScrollytellingHero({
   hasExistingPlan,
   onStartPlanning,
   onContinuePlan,
-  onSkipToLauncher,
   onProgressChange,
 }: ScrollytellingHeroProps) {
   const runwayRef = useRef<HTMLDivElement | null>(null);
@@ -195,41 +193,8 @@ export function ScrollytellingHero({
       aria-label="Eventwise scrollytelling introduction"
       className="relative h-[360vh] w-full bg-white"
     >
-      {/* Pure white edge-to-edge sticky canvas */}
+      {/* Pure white edge-to-edge sticky canvas — zero top chrome during opening */}
       <div className="sticky top-0 flex h-screen w-full flex-col items-center justify-center overflow-hidden bg-white">
-        {/* Whisper-minimal corner actions */}
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-3 px-6 py-5 sm:px-10">
-          <div className="pointer-events-auto flex items-center gap-2">
-            <img
-              src="/eventwise-logo.svg"
-              alt="Eventwise"
-              className="h-7 w-7"
-            />
-            <span className="text-sm font-semibold text-[#16233B]">
-              Eventwise
-            </span>
-          </div>
-
-          <div className="pointer-events-auto flex items-center gap-2">
-            {hasExistingPlan && (
-              <button
-                type="button"
-                onClick={onContinuePlan}
-                className="rounded-full bg-[#1E4EEB] px-4 py-1.5 text-xs font-medium text-white transition hover:bg-[#173DC2]"
-              >
-                Go to your plan
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={onSkipToLauncher}
-              className="rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-medium text-slate-600 transition hover:border-[#1E4EEB] hover:text-[#1E4EEB]"
-            >
-              Skip &darr;
-            </button>
-          </div>
-        </div>
-
         {/* Seamless canvas with elliptical alpha fade inside the frame (<50% radius) */}
         <div className="relative flex h-full w-full items-center justify-center">
           <canvas
