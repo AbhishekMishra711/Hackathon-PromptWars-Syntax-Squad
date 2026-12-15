@@ -146,7 +146,7 @@ async function searchWithTavily(query: string): Promise<RawSearchHit[]> {
     .map((r) => ({
       title: String(r.title || "").trim(),
       url: String(r.url || "").trim(),
-      snippet: String(r.content || "").trim(),
+      snippet: String(r.content || "").replace(/\s+/g, " ").trim().slice(0, 650),
     }))
     .filter(isRelevantVendorHit)
     .slice(0, 6);
@@ -228,55 +228,104 @@ async function searchWithBing(query: string): Promise<RawSearchHit[]> {
   return hits;
 }
 
-async function searchWithNominatim(
-  itemName: string,
-  location: string
-): Promise<RawSearchHit[]> {
+function getNominatimSearchTerms(itemName: string): string[] {
+  const lower = itemName.toLowerCase();
+  if (/cater|food|snack|meal|lunch|dinner|beverage/.test(lower)) {
+    return ["catering", "restaurant"];
+  }
+  if (/photo|video|media|camera/.test(lower)) {
+    return ["photo studio", "photography"];
+  }
+  if (/decor|stage|flower|atmosphere|theme/.test(lower)) {
+    return ["florist", "event planner"];
+  }
+  if (/sound|av|audio|mic|projector|livestream|lighting/.test(lower)) {
+    return ["sound electronics", "audio"];
+  }
+  if (/venue|hall|auditorium|banquet/.test(lower)) {
+    return ["banquet hall", "convention"];
+  }
+  if (/chair|table|furniture|tent|canopy|seating/.test(lower)) {
+    return ["furniture rental", "tent"];
+  }
   const cleanTerm = itemName
     .replace(/&/g, " ")
     .replace(/services|rental|equipment/gi, "")
     .trim();
-  const res = await fetch(
-    `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(`${cleanTerm} ${location}`)}&format=jsonv2&addressdetails=1&extratags=1&limit=5`,
-    {
-      signal: AbortSignal.timeout(6500),
-      headers: {
-        "User-Agent": "EventwisePlanner/1.0 (https://eventwise-ai-xi.vercel.app)",
-      },
-    }
-  );
-  if (!res.ok) return [];
-  const rows = (await res.json()) as Array<{
-    display_name?: string;
-    osm_type?: string;
-    osm_id?: number;
-    type?: string;
-    extratags?: Record<string, string>;
-  }>;
+  return cleanTerm ? [cleanTerm] : ["event"];
+}
 
-  return rows
-    .filter((r) => r.display_name)
-    .slice(0, 4)
-    .map((r) => {
-      const nameParts = String(r.display_name).split(",");
-      const shortName = nameParts[0]?.trim() || String(r.display_name);
-      const area = nameParts.slice(1, 3).join(",").trim();
-      const rawSite =
-        r.extratags?.website || r.extratags?.["contact:website"] || "";
-      const fallbackUrl =
-        r.osm_type && r.osm_id
-          ? `https://www.openstreetmap.org/${r.osm_type}/${r.osm_id}`
-          : "https://www.openstreetmap.org";
-      const url = isSafeHttpUrl(rawSite) ? rawSite : fallbackUrl;
-      return {
-        title: shortName,
-        url,
-        snippet: area
-          ? `Local listing (${r.type || "business"}) in ${area}`
-          : String(r.display_name),
-      };
-    })
-    .filter(isRelevantVendorHit);
+async function searchWithNominatim(
+  itemName: string,
+  location: string
+): Promise<RawSearchHit[]> {
+  const headers = {
+    "User-Agent": "EventwisePlanner/1.0 (https://eventwise-ai-xi.vercel.app)",
+  };
+
+  // Geocode city/locality first so results stay bounded around the event location.
+  let viewboxParam = "";
+  try {
+    const geoRes = await fetch(
+      `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(location)}&format=jsonv2&limit=1`,
+      { signal: AbortSignal.timeout(4500), headers }
+    );
+    if (geoRes.ok) {
+      const geoRows = (await geoRes.json()) as Array<{ lat?: string; lon?: string }>;
+      const lat = Number(geoRows[0]?.lat);
+      const lon = Number(geoRows[0]?.lon);
+      if (Number.isFinite(lat) && Number.isFinite(lon)) {
+        const delta = 0.08;
+        viewboxParam = `&viewbox=${lon - delta},${lat + delta},${lon + delta},${lat - delta}&bounded=1`;
+      }
+    }
+  } catch {
+    // Fall back to location-suffixed query if geocoding fails
+  }
+
+  for (const term of getNominatimSearchTerms(itemName)) {
+    const q = viewboxParam ? term : `${term} ${location}`;
+    const res = await fetch(
+      `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}${viewboxParam}&format=jsonv2&addressdetails=1&extratags=1&limit=5`,
+      { signal: AbortSignal.timeout(5500), headers }
+    );
+    if (!res.ok) continue;
+    const rows = (await res.json()) as Array<{
+      display_name?: string;
+      osm_type?: string;
+      osm_id?: number;
+      type?: string;
+      extratags?: Record<string, string>;
+    }>;
+
+    const mapped = rows
+      .filter((r) => r.display_name)
+      .slice(0, 4)
+      .map((r) => {
+        const nameParts = String(r.display_name).split(",");
+        const shortName = nameParts[0]?.trim() || String(r.display_name);
+        const area = nameParts.slice(1, 3).join(",").trim();
+        const rawSite =
+          r.extratags?.website || r.extratags?.["contact:website"] || "";
+        const fallbackUrl =
+          r.osm_type && r.osm_id
+            ? `https://www.openstreetmap.org/${r.osm_type}/${r.osm_id}`
+            : "https://www.openstreetmap.org";
+        const url = isSafeHttpUrl(rawSite) ? rawSite : fallbackUrl;
+        return {
+          title: shortName,
+          url,
+          snippet: area
+            ? `Local listing (${r.type || "business"}) in ${area}`
+            : String(r.display_name),
+        };
+      })
+      .filter(isRelevantVendorHit);
+
+    if (mapped.length > 0) return mapped;
+  }
+
+  return [];
 }
 
 async function runRealWebSearch(
