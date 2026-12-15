@@ -1,9 +1,9 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-sans-app), system-ui, -apple-system, sans-serif;
-  --font-display: var(--font-display-app), var(--font-sans-app), system-ui, sans-serif;
-  --font-mono: var(--font-sans-app), system-ui, -apple-system, sans-serif;
+  --font-sans: "DM Sans Variable", system-ui, -apple-system, sans-serif;
+  --font-display: "Outfit Variable", "DM Sans Variable", system-ui, -apple-system, sans-serif;
+  --font-mono: "DM Sans Variable", system-ui, -apple-system, sans-serif;
 }
 
 .font-mono {

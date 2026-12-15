@@ -1,18 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import { DM_Sans, Outfit } from "next/font/google";
+import "@fontsource-variable/dm-sans";
+import "@fontsource-variable/outfit";
 import "./globals.css";
-
-const dmSans = DM_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-sans-app",
-});
-
-const outfit = Outfit({
-  subsets: ["latin"],
-  weight: ["500", "600", "700"],
-  variable: "--font-display-app",
-});
 
 export const viewport: Viewport = {
   themeColor: "#F8FAFC",
@@ -50,7 +39,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${dmSans.variable} ${outfit.variable}`}>
+    <html lang="en">
       <body className="min-h-screen bg-[#F8FAFC] font-sans text-[#16233B] antialiased">
         {children}
       </body>
