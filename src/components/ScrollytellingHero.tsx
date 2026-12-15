@@ -4,7 +4,14 @@ import { useEffect, useRef, useState } from "react";
 import type { EventInput } from "@/types/planner";
 
 const FRAMES_PER_CHAPTER = 60;
-const CHAPTER_FOLDERS = ["intro", "chapter2", "chapter3"] as const;
+const CHAPTER_FOLDERS = [
+  "intro",
+  "chapter2",
+  "chapter4",
+  "chapter5",
+  "chapter3",
+  "chapter6",
+] as const;
 const TOTAL_FRAMES = FRAMES_PER_CHAPTER * CHAPTER_FOLDERS.length;
 
 function frameSrc(globalIndex: number): string {
@@ -27,21 +34,39 @@ interface ScrollytellingHeroProps {
 const BEATS = [
   {
     id: "intro",
-    min: 0.09,
-    max: 0.3,
+    min: 0.06,
+    max: 0.17,
     label: "One brief. Zero chaos.",
   },
   {
     id: "vendors",
-    min: 0.31,
-    max: 0.58,
-    label: "Real vendors & smart budgets.",
+    min: 0.18,
+    max: 0.32,
+    label: "Real vendors & timelines.",
   },
   {
-    id: "verify",
-    min: 0.59,
-    max: 0.81,
-    label: "Verified & synced for Event Day.",
+    id: "agents",
+    min: 0.33,
+    max: 0.47,
+    label: "Three AI agents. One checked plan.",
+  },
+  {
+    id: "savings",
+    min: 0.48,
+    max: 0.62,
+    label: "Code-verified & cost-smart.",
+  },
+  {
+    id: "calendar",
+    min: 0.63,
+    max: 0.76,
+    label: "Synced to Event Day.",
+  },
+  {
+    id: "export",
+    min: 0.77,
+    max: 0.87,
+    label: "Export Word, PDF & Calendar.",
   },
 ];
 
@@ -64,7 +89,7 @@ export function ScrollytellingHero({
 
   const [progress, setProgress] = useState(0);
 
-  // Preload frame 0 immediately, then chapter 1, then chapters 2 & 3
+  // Staged preload: frame 0 first, then intro, then early acts, then remaining acts
   useEffect(() => {
     let cancelled = false;
 
@@ -94,19 +119,26 @@ export function ScrollytellingHero({
     }, 30);
 
     const t2 = window.setTimeout(() => {
-      for (let i = FRAMES_PER_CHAPTER; i < TOTAL_FRAMES; i++) {
+      for (let i = FRAMES_PER_CHAPTER; i < FRAMES_PER_CHAPTER * 3; i++) {
         loadFrame(i);
       }
     }, 180);
+
+    const t3 = window.setTimeout(() => {
+      for (let i = FRAMES_PER_CHAPTER * 3; i < TOTAL_FRAMES; i++) {
+        loadFrame(i);
+      }
+    }, 450);
 
     return () => {
       cancelled = true;
       window.clearTimeout(t1);
       window.clearTimeout(t2);
+      window.clearTimeout(t3);
     };
   }, []);
 
-  // Scroll listener + RAF smooth scrubbing across 0% -> 84% (frames), then smooth finale reveal 84% -> 100%
+  // Scroll listener + RAF smooth scrubbing across 0% -> 88% (360 frames), then finale 88% -> 100%
   useEffect(() => {
     const runway = runwayRef.current;
     if (!runway) return;
@@ -128,8 +160,7 @@ export function ScrollytellingHero({
         Math.max(0, scrolledPastTop / scrollable)
       );
 
-      // Map 0..0.84 of scroll across all 180 video frames so the 3D calendar finishes just before finale
-      const videoProgress = Math.min(1, nextProgress / 0.84);
+      const videoProgress = Math.min(1, nextProgress / 0.88);
       targetFrameRef.current = videoProgress * (TOTAL_FRAMES - 1);
       setProgress(nextProgress);
       onProgressChange?.(nextProgress);
@@ -192,10 +223,10 @@ export function ScrollytellingHero({
   const activeBeat = BEATS.find(
     (b) => progress >= b.min && progress <= b.max
   );
-  const isOpening = progress < 0.08;
+  const isOpening = progress < 0.05;
 
-  // Finale smoothly emerges inside the same stage between 0.82 -> 0.96
-  const finaleRatio = Math.min(1, Math.max(0, (progress - 0.82) / 0.14));
+  // Finale smoothly emerges inside the same stage between 0.86 -> 0.97
+  const finaleRatio = Math.min(1, Math.max(0, (progress - 0.86) / 0.11));
   const canvasOpacity = 1 - finaleRatio * 0.86;
   const canvasScale = 1 - finaleRatio * 0.08;
   const canvasLiftY = -finaleRatio * 36;
@@ -204,11 +235,11 @@ export function ScrollytellingHero({
     <section
       ref={runwayRef}
       aria-label="Eventwise interactive scrollytelling"
-      className="relative h-[400vh] w-full bg-white"
+      className="relative h-[560vh] w-full bg-white"
     >
       {/* Pure white edge-to-edge sticky canvas — zero top chrome during opening */}
       <div className="sticky top-0 flex h-screen w-full flex-col items-center justify-center overflow-hidden bg-white">
-        {/* Seamless 2K canvas that softly recedes into background as final CTA emerges */}
+        {/* Seamless 2K canvas */}
         <div
           style={{
             opacity: canvasOpacity,

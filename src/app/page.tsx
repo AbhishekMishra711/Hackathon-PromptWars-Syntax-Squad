@@ -74,7 +74,7 @@ export default function HomePage() {
   const [savedAtLabel, setSavedAtLabel] = useState<string | null>(null);
   const [scrollyProgress, setScrollyProgress] = useState(0);
 
-  const isInCinematicLanding = stage === "landing" && scrollyProgress < 0.86;
+  const isInCinematicLanding = stage === "landing" && scrollyProgress < 0.89;
 
   const hasExistingPlan = plans.length > 0;
 
