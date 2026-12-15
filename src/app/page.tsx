@@ -858,7 +858,7 @@ export default function HomePage() {
         )}
 
         {stage === "form" && (
-          <div className="my-auto py-2">
+          <div className="flex min-h-0 flex-1 items-center justify-center">
             <EventBriefForm
               input={input}
               onChange={setInput}
@@ -871,7 +871,7 @@ export default function HomePage() {
         )}
 
         {stage === "vendors" && vendorIntake && (
-          <div className="my-auto py-2">
+          <div className="flex min-h-0 flex-1 items-center justify-center">
             <VendorIntakePanel
               items={vendorIntake}
               location={input.location}
@@ -889,7 +889,7 @@ export default function HomePage() {
         )}
 
         {stage === "vendor-review" && searchResults.length > 0 && (
-          <div className="my-auto py-2">
+          <div className="flex min-h-0 flex-1 items-center justify-center">
             <VendorReviewPanel
               results={searchResults}
               location={input.location}

@@ -76,6 +76,40 @@ export default function AboutPage() {
               </p>
             </div>
           </div>
+
+          <div className="border-t border-slate-100 pt-5">
+            <h2 className="text-sm font-semibold text-[#16233B]">
+              Team &amp; Contributions (PromptWars x Syntax Squad)
+            </h2>
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="rounded-xl border border-slate-200/80 bg-[#FAFBFE] p-4">
+                <div className="text-sm font-semibold text-[#16233B]">
+                  Abhishek Mishra
+                </div>
+                <div className="text-xs font-medium text-[#1E4EEB]">
+                  Lead Developer &amp; System Architect
+                </div>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                  Multi-agent orchestration (Planner, Builder, Reviewer),
+                  grounded vendor search pipeline, frontend/UX design,
+                  deterministic validation, and production deployment.
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200/80 bg-[#FAFBFE] p-4">
+                <div className="text-sm font-semibold text-[#16233B]">
+                  Nitish P
+                </div>
+                <div className="text-xs font-medium text-emerald-700">
+                  Product QA, UX Testing &amp; Documentation
+                </div>
+                <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                  End-to-end usability testing, UI/UX workflow refinement,
+                  verification scenarios, demo walkthrough, and project
+                  documentation.
+                </p>
+              </div>
+            </div>
+          </div>
         </div>
       </main>
 

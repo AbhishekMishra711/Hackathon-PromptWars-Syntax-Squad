@@ -65,8 +65,8 @@ export function VendorIntakePanel({
   }, [isBusy]);
 
   return (
-    <div className="mx-auto w-full max-w-2xl animate-fade-slide rounded-2xl border border-slate-200/80 bg-white p-6">
-      <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-4">
+    <div className="mx-auto flex max-h-full w-full max-w-2xl animate-fade-slide flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5">
+      <div className="flex shrink-0 flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3">
         <div>
           <h2 className="text-lg font-semibold text-[#16233B]">
             Vendors &amp; Services
@@ -89,7 +89,7 @@ export function VendorIntakePanel({
         )}
       </div>
 
-      <div className="mt-4 max-h-[50vh] space-y-2.5 overflow-y-auto pr-1">
+      <div className="mt-3 min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1">
         {items.map((item, idx) => (
           <div
             key={item.id}
@@ -176,7 +176,6 @@ export function VendorIntakePanel({
             )}
           </div>
         ))}
-      </div>
 
       {onAddItem && (
         <div className="mt-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/50 p-3">
@@ -265,8 +264,9 @@ export function VendorIntakePanel({
           {errorMsg}
         </div>
       )}
+      </div>
 
-      <div className="mt-5 flex items-center justify-between gap-3 border-t border-slate-100 pt-4">
+      <div className="mt-3.5 flex shrink-0 items-center justify-between gap-3 border-t border-slate-100 pt-3">
         <button
           type="button"
           disabled={isBusy}

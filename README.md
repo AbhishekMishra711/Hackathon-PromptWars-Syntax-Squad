@@ -11,10 +11,17 @@ Built for **PromptWars x Syntax Squad**.
 
 ---
 
+## Team & Roles
+
+- **Abhishek Mishra** — *Lead Developer & System Architect*: Designed and built the multi-agent pipeline (**Planner**, **Builder**, **Reviewer**), grounded vendor search & pricing estimator, frontend architecture & scrollytelling UX, deterministic code validator, exports, and CI/CD deployment.
+- **Nitish P** — *Product QA, UX Testing & Documentation*: Collaborated on UI/UX feedback, end-to-end feature validation across event scenarios, walkthrough demo preparation, and documentation.
+
+---
+
 ## Chosen Vertical
 
 - **Vertical:** `event manager ai` (*Problem Statement: The Agent Trio — AI Event Planner*)
-- **Goal:** Build and deploy an Event Planner web application where the user enters event parameters and three collaborating agents (**Mastermind**, **Workhorse**, and **Devil's Advocate**) produce a verified **Schedule**, **Budget Split**, and **Checklist**.
+- **Goal:** Build and deploy an Event Planner web application where the user enters event parameters and three collaborating agents (**Planner**, **Builder**, and **Reviewer** — backed by APIs `/api/agents/mastermind`, `/api/agents/workhorse`, `/api/agents/devils-advocate`) produce a verified **Schedule**, **Budget Split**, and **Checklist**.
 
 ---
 

@@ -575,16 +575,16 @@ export function AgentPipelinePanel({
           <div
             className={`transition-all duration-300 ${
               isPlannerActive
-                ? "thinking-border-wrap scale-[1.015] rounded-2xl p-[2px] ring-4 ring-blue-500/10"
+                ? "thinking-border-wrap z-10 -translate-y-1 scale-[1.03] rounded-2xl p-[3px] shadow-[0_16px_34px_-8px_rgba(30,78,235,0.28)] ring-4 ring-blue-500/15"
                 : activeAgent
-                  ? "rounded-2xl opacity-55"
-                  : "rounded-2xl"
+                  ? "rounded-2xl opacity-50"
+                  : "rounded-2xl hover:-translate-y-0.5 hover:shadow-sm"
             }`}
           >
             <div
-              className={`rounded-[14px] border p-3.5 transition ${
+              className={`rounded-[13px] border p-3.5 transition ${
                 isPlannerActive
-                  ? "border-transparent bg-gradient-to-b from-blue-50/50 to-white"
+                  ? "border-transparent bg-gradient-to-b from-blue-50/60 to-white"
                   : plannerDone
                     ? "border-blue-200/80 bg-white"
                     : "border-slate-200/80 bg-white"
@@ -675,16 +675,16 @@ export function AgentPipelinePanel({
           <div
             className={`transition-all duration-300 ${
               isBuilderActive
-                ? "thinking-border-wrap scale-[1.015] rounded-2xl p-[2px] ring-4 ring-emerald-500/10"
+                ? "thinking-border-wrap z-10 -translate-y-1 scale-[1.03] rounded-2xl p-[3px] shadow-[0_16px_34px_-8px_rgba(5,150,105,0.28)] ring-4 ring-emerald-500/15"
                 : activeAgent
-                  ? "rounded-2xl opacity-55"
-                  : "rounded-2xl"
+                  ? "rounded-2xl opacity-50"
+                  : "rounded-2xl hover:-translate-y-0.5 hover:shadow-sm"
             }`}
           >
             <div
-              className={`rounded-[14px] border p-3.5 transition ${
+              className={`rounded-[13px] border p-3.5 transition ${
                 isBuilderActive
-                  ? "border-transparent bg-gradient-to-b from-emerald-50/50 to-white"
+                  ? "border-transparent bg-gradient-to-b from-emerald-50/60 to-white"
                   : builderDone
                     ? "border-emerald-200/80 bg-white"
                     : "border-slate-200/80 bg-white"
@@ -793,16 +793,16 @@ export function AgentPipelinePanel({
           <div
             className={`transition-all duration-300 ${
               isReviewerActive
-                ? "thinking-border-wrap scale-[1.015] rounded-2xl p-[2px] ring-4 ring-amber-500/10"
+                ? "thinking-border-wrap z-10 -translate-y-1 scale-[1.03] rounded-2xl p-[3px] shadow-[0_16px_34px_-8px_rgba(217,119,6,0.28)] ring-4 ring-amber-500/15"
                 : activeAgent
-                  ? "rounded-2xl opacity-55"
-                  : "rounded-2xl"
+                  ? "rounded-2xl opacity-50"
+                  : "rounded-2xl hover:-translate-y-0.5 hover:shadow-sm"
             }`}
           >
             <div
-              className={`rounded-[14px] border p-3.5 transition ${
+              className={`rounded-[13px] border p-3.5 transition ${
                 isReviewerActive
-                  ? "border-transparent bg-gradient-to-b from-amber-50/50 to-white"
+                  ? "border-transparent bg-gradient-to-b from-amber-50/60 to-white"
                   : latestCritique?.approved
                     ? "border-emerald-200/80 bg-white"
                     : reviewerDone

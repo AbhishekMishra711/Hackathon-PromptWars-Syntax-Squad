@@ -253,8 +253,8 @@ export function EventBriefForm({
     "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0F1E3D] transition focus:border-[#1E4EEB] focus:outline-none focus:ring-2 focus:ring-[#1E4EEB]/20";
 
   return (
-    <div className="mx-auto w-full max-w-2xl animate-fade-slide rounded-2xl border border-slate-200/80 bg-white p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+    <div className="mx-auto flex max-h-full w-full max-w-2xl animate-fade-slide flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
         <div>
           <h2 className="text-lg font-semibold text-[#16233B]">
             Plan your event
@@ -286,9 +286,10 @@ export function EventBriefForm({
       <form
         noValidate
         onSubmit={handleValidateAndSubmit}
-        className="mt-5 space-y-4"
+        className="mt-3.5 flex min-h-0 flex-1 flex-col"
       >
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
           <div>
             <label
               htmlFor="event-type-select"
@@ -864,20 +865,23 @@ export function EventBriefForm({
         )}
 
         {isBusy && busyStartedAt && (
-          <ThinkingCard
-            title="Planner"
-            role="Scoping"
-            message={`Reviewing your ${input.eventType} details and figuring out what vendors you'll need...`}
-            steps={[
-              "Reading guest count, budget, and timing",
-              "Checking realistic cost ranges for your city",
-              "Listing services & rentals needed for this event",
-            ]}
-            startedAt={busyStartedAt}
-          />
+          <div className="mt-2 shrink-0">
+            <ThinkingCard
+              title="Planner"
+              role="Scoping"
+              message={`Reviewing your ${input.eventType} details and figuring out what vendors you'll need...`}
+              steps={[
+                "Reading guest count, budget, and timing",
+                "Checking realistic cost ranges for your city",
+                "Listing services & rentals needed for this event",
+              ]}
+              startedAt={busyStartedAt}
+            />
+          </div>
         )}
+        </div>
 
-        <div className="flex items-center justify-between gap-3 pt-1">
+        <div className="mt-3.5 flex shrink-0 items-center justify-between gap-3 border-t border-slate-100 pt-3">
           <button
             type="button"
             onClick={onBackToHome}

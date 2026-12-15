@@ -249,8 +249,8 @@ export function VendorReviewPanel({
   };
 
   return (
-    <div className="mx-auto w-full max-w-3xl animate-fade-slide rounded-2xl border border-slate-200/80 bg-white p-6">
-      <div className="border-b border-slate-100 pb-4">
+    <div className="mx-auto flex max-h-full w-full max-w-3xl animate-fade-slide flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-5">
+      <div className="shrink-0 border-b border-slate-100 pb-3">
         <h2 className="text-lg font-semibold text-[#16233B]">
           Vendor options near {location}
         </h2>
@@ -259,7 +259,7 @@ export function VendorReviewPanel({
         </p>
       </div>
 
-      <div className="mt-4 max-h-[56vh] space-y-4 overflow-y-auto pr-1">
+      <div className="mt-3 min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
         {results.map((cat, catIdx) => {
           const confirmed = confirmedMap[cat.itemId];
           const draft = customDrafts[cat.itemId] || { name: "", price: "" };
@@ -469,7 +469,6 @@ export function VendorReviewPanel({
             </div>
           );
         })}
-      </div>
 
       {onAddExtraService && (
         <div className="mt-4 rounded-xl border border-dashed border-slate-300 bg-slate-50/60 p-3.5">
@@ -629,8 +628,9 @@ export function VendorReviewPanel({
           )}
         </div>
       )}
+      </div>
 
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+      <div className="mt-3.5 flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
         <button
           type="button"
           disabled={isBusy}

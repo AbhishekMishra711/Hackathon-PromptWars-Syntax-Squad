@@ -93,8 +93,8 @@ export function ThinkingCard({
   );
 
   return (
-    <div className="animate-fade-slide thinking-border-wrap rounded-2xl p-[1.5px]">
-      <div className="rounded-[14px] bg-white p-4">
+    <div className="animate-fade-slide thinking-border-wrap -translate-y-0.5 rounded-2xl p-[2.5px] shadow-[0_12px_28px_-10px_rgba(30,78,235,0.22)]">
+      <div className="rounded-[13.5px] bg-white p-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm">
             <span className="relative flex h-2.5 w-2.5">
