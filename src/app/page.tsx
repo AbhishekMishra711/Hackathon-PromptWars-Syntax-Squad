@@ -213,8 +213,8 @@ export default function HomePage() {
     try {
       setActiveAgent({
         name: "Mastermind",
-        role: "Planner",
-        message: "Breaking down tasks and listing required rentals...",
+        role: "Event Planner",
+        message: "Reviewing your event details and figuring out what vendors are needed...",
         startedAt: t0,
       });
 
@@ -465,11 +465,11 @@ export default function HomePage() {
         const tWork = Date.now();
         setActiveAgent({
           name: "Workhorse",
-          role: "Builder",
+          role: "Schedule & Budget Builder",
           message:
             round === 1
-              ? "Drafting the schedule, budget table, and checklist..."
-              : `Revising draft v${round} to resolve flagged issues and trim extra spend...`,
+              ? "Creating your schedule, budget breakdown, and checklist..."
+              : `Updating Draft ${round} to fix flagged issues and trim extra cost...`,
           startedAt: tWork,
         });
 
@@ -509,8 +509,8 @@ export default function HomePage() {
         const tDa = Date.now();
         setActiveAgent({
           name: "Devil's Advocate",
-          role: "Reviewer",
-          message: `Checking Round ${round} budget totals, overlaps, and logistics...`,
+          role: "Quality Checker",
+          message: `Checking Draft ${round} for budget limits, time overlaps, and smooth logistics...`,
           startedAt: tDa,
         });
 
@@ -531,13 +531,13 @@ export default function HomePage() {
 
         pushLog({
           agent: "Devil's Advocate",
-          role: "Reviewer",
+          role: "Quality Checker",
           round,
           flagged: critique.sendBackToWorkhorse,
           durationSeconds: (Date.now() - tDa) / 1000,
           reasoningSteps: critique.reasoningSteps,
           message: critique.sendBackToWorkhorse
-            ? `Flagged ${critique.issues.length} issue(s) and sent back for Round ${round + 1}.`
+            ? `Found ${critique.issues.length} item(s) to tighten up in Draft ${round + 1}.`
             : critique.revisionBrief,
         });
 
@@ -659,8 +659,8 @@ export default function HomePage() {
       const tWork = Date.now();
       setActiveAgent({
         name: "Workhorse",
-        role: "Builder",
-        message: `Applying adjustment to create v${nextVersion}...`,
+        role: "Schedule & Budget Builder",
+        message: `Updating your plan to create Draft ${nextVersion}...`,
         startedAt: tWork,
       });
 
@@ -697,8 +697,8 @@ export default function HomePage() {
       const tDa = Date.now();
       setActiveAgent({
         name: "Devil's Advocate",
-        role: "Reviewer",
-        message: `Verifying v${nextVersion} schedule timings and budget totals...`,
+        role: "Quality Checker",
+        message: `Checking Draft ${nextVersion} timings and budget totals...`,
         startedAt: tDa,
       });
 

@@ -7,6 +7,37 @@ interface ThinkingCardProps {
   role?: string;
   message: string;
   startedAt: number;
+  steps?: string[];
+}
+
+function getDefaultSteps(title: string): string[] {
+  const lower = title.toLowerCase();
+  if (lower.includes("planner") || lower.includes("mastermind")) {
+    return [
+      "Reading guest count, budget, and location constraints",
+      "Mapping needed vendors and venue logistics",
+      "Preparing action tasks for timeline & budget",
+    ];
+  }
+  if (lower.includes("vendor") || lower.includes("discovery")) {
+    return [
+      "Searching local vendors near your venue",
+      "Filtering real listings and city pricing",
+      "Preparing baseline cost estimates",
+    ];
+  }
+  if (lower.includes("checker") || lower.includes("devil")) {
+    return [
+      "Verifying budget totals and time gaps in code",
+      "Checking meal and guest cost realism",
+      "Reviewing for any missed setup or safety buffers",
+    ];
+  }
+  return [
+    "Organizing clash-free timeline blocks",
+    "Applying vendor quotes and realistic estimates",
+    "Balancing categories and building your checklist",
+  ];
 }
 
 export function ThinkingCard({
@@ -14,6 +45,7 @@ export function ThinkingCard({
   role,
   message,
   startedAt,
+  steps,
 }: ThinkingCardProps) {
   const [elapsed, setElapsed] = useState(0);
 
@@ -25,26 +57,81 @@ export function ThinkingCard({
     return () => clearInterval(id);
   }, [startedAt]);
 
+  const activeSteps = steps && steps.length > 0 ? steps : getDefaultSteps(title);
+  const currentStepIdx = Math.min(
+    activeSteps.length - 1,
+    Math.floor(elapsed / 2.2)
+  );
+  const progressPct = Math.min(
+    94,
+    Math.max(12, Math.round(((currentStepIdx + 0.65) / activeSteps.length) * 100))
+  );
+
   return (
-    <div className="animate-fade-slide thinking-border-wrap rounded-xl p-[2px]">
-      <div className="rounded-[10px] bg-white p-3.5">
-        <div className="flex items-baseline justify-between gap-2">
-          <div className="text-sm">
-            <span className="font-semibold text-[#0F1E3D]">{title}</span>
-            {role && <span className="ml-2 text-xs text-slate-500">{role}</span>}
+    <div className="animate-fade-slide thinking-border-wrap rounded-2xl p-[1.5px]">
+      <div className="rounded-[14px] bg-white p-4">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-sm">
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#1E4EEB] opacity-55" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[#1E4EEB]" />
+            </span>
+            <span className="font-semibold text-[#16233B]">{title}</span>
+            {role && (
+              <span className="rounded-full bg-blue-50 px-2.5 py-0.5 text-[11px] font-medium text-[#1E4EEB]">
+                {role}
+              </span>
+            )}
           </div>
-          <span className="font-mono text-xs font-medium text-[#1E4EEB]">
+          <span className="font-mono text-xs font-medium text-slate-500">
             {elapsed.toFixed(1)}s
           </span>
         </div>
-        <div className="mt-1 flex items-center gap-2 text-xs font-medium text-[#1E4EEB]">
-          <span className="thinking-dots">Thinking</span>
-          <span className="font-normal text-slate-600">{message}</span>
+
+        <p className="mt-1.5 text-xs text-slate-600">{message}</p>
+
+        {/* Smooth animated progress track */}
+        <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+          <div
+            style={{ width: `${progressPct}%` }}
+            className="h-full rounded-full bg-gradient-to-r from-[#1E4EEB] via-blue-400 to-[#1E4EEB] transition-[width] duration-700 ease-out"
+          />
         </div>
-        <div className="mt-2.5 space-y-1.5">
-          <div className="skeleton-line h-2.5 w-3/4 rounded-md" />
-          <div className="skeleton-line h-2.5 w-1/2 rounded-md" />
-        </div>
+
+        {/* Live step-by-step sub-progress */}
+        <ul className="mt-3 space-y-1.5">
+          {activeSteps.map((stepText, idx) => {
+            const done = idx < currentStepIdx;
+            const active = idx === currentStepIdx;
+            return (
+              <li
+                key={idx}
+                className={`flex items-center gap-2 text-xs transition-opacity duration-300 ${
+                  done
+                    ? "text-emerald-700"
+                    : active
+                      ? "font-medium text-[#16233B]"
+                      : "text-slate-400"
+                }`}
+              >
+                {done ? (
+                  <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-[10px] font-bold text-emerald-700">
+                    ✓
+                  </span>
+                ) : active ? (
+                  <span className="flex h-4 w-4 shrink-0 items-center justify-center">
+                    <span className="h-2 w-2 animate-pulse rounded-full bg-[#1E4EEB]" />
+                  </span>
+                ) : (
+                  <span className="flex h-4 w-4 shrink-0 items-center justify-center">
+                    <span className="h-1.5 w-1.5 rounded-full bg-slate-300" />
+                  </span>
+                )}
+                <span>{stepText}</span>
+              </li>
+            );
+          })}
+        </ul>
       </div>
     </div>
   );

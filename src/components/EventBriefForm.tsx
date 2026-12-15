@@ -253,14 +253,14 @@ export function EventBriefForm({
     "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-[#0F1E3D] transition focus:border-[#1E4EEB] focus:outline-none focus:ring-2 focus:ring-[#1E4EEB]/20";
 
   return (
-    <div className="mx-auto w-full max-w-2xl animate-fade-slide rounded-2xl border border-slate-200 bg-white p-6">
+    <div className="mx-auto w-full max-w-2xl animate-fade-slide rounded-2xl border border-slate-200/80 bg-white p-6">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
         <div>
-          <h2 className="text-lg font-semibold text-[#0F1E3D]">
-            Tell us about your event
+          <h2 className="text-lg font-semibold text-[#16233B]">
+            Plan your event
           </h2>
           <p className="text-xs text-slate-500">
-            Step 1 of 3 · Enter the core details or pick a preset
+            Fill in the basics or pick an example to get started
           </p>
         </div>
 
@@ -769,7 +769,7 @@ export function EventBriefForm({
                 </div>
                 <div>
                   <label className="mb-1 block text-[11px] text-slate-600">
-                    Buffer %
+                    Safety Buffer (%)
                   </label>
                   <NumericInput
                     min={0}
@@ -865,9 +865,14 @@ export function EventBriefForm({
 
         {isBusy && busyStartedAt && (
           <ThinkingCard
-            title="Mastermind"
-            role="Planner"
-            message={`Analyzing ${input.eventType} requirements and rental items...`}
+            title="Event Planner"
+            role="Planning"
+            message={`Reviewing your ${input.eventType} details and figuring out what vendors you'll need...`}
+            steps={[
+              "Reading guest count, budget, and timing",
+              "Checking realistic cost ranges for your city",
+              "Listing services & rentals needed for this event",
+            ]}
             startedAt={busyStartedAt}
           />
         )}
@@ -876,7 +881,7 @@ export function EventBriefForm({
           <button
             type="button"
             onClick={onBackToHome}
-            className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/30"
+            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/30"
           >
             Back
           </button>
@@ -884,9 +889,9 @@ export function EventBriefForm({
           <button
             type="submit"
             disabled={isBusy}
-            className="rounded-lg bg-[#1E4EEB] px-6 py-2.5 text-sm font-medium text-white transition hover:bg-[#173DC2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/40 disabled:opacity-60"
+            className="rounded-xl bg-[#1E4EEB] px-6 py-2.5 text-sm font-medium text-white transition hover:bg-[#173DC2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/40 disabled:opacity-60"
           >
-            {isBusy ? "Analyzing brief..." : "Continue to Vendors"}
+            {isBusy ? "Finding services..." : "Next: Pick Vendors"}
           </button>
         </div>
       </form>

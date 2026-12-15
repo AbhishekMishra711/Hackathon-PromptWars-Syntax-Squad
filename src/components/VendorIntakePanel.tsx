@@ -65,15 +65,15 @@ export function VendorIntakePanel({
   }, [isBusy]);
 
   return (
-    <div className="mx-auto w-full max-w-2xl animate-fade-slide rounded-2xl border border-slate-200 bg-white p-6">
+    <div className="mx-auto w-full max-w-2xl animate-fade-slide rounded-2xl border border-slate-200/80 bg-white p-6">
       <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-4">
         <div>
-          <h2 className="text-lg font-semibold text-[#0F1E3D]">
-            Confirm your vendors
+          <h2 className="text-lg font-semibold text-[#16233B]">
+            Vendors &amp; Services
           </h2>
           <p className="mt-0.5 text-xs text-slate-500">
-            Step 2 of 3 · Add any vendor you already have, or let Eventwise
-            search near <span className="font-medium text-[#0F1E3D]">{location}</span>.
+            Add your own vendor for anything you booked, or let Eventwise search
+            near <span className="font-medium text-[#16233B]">{location}</span>.
           </p>
         </div>
 
@@ -244,9 +244,14 @@ export function VendorIntakePanel({
       {isBusy && busyStartedAt && (
         <div className="mt-4">
           <ThinkingCard
-            title="Vendor Search"
-            role="Discovery"
-            message={`Gathering local vendor listings near ${location}...`}
+            title="Vendor Finder"
+            role="Live Search"
+            message={`Looking up local options and typical pricing near ${location}...`}
+            steps={[
+              `Searching local vendors in ${location}`,
+              "Estimating realistic city price ranges",
+              "Preparing side-by-side options for you",
+            ]}
             startedAt={busyStartedAt}
           />
         </div>
@@ -266,18 +271,18 @@ export function VendorIntakePanel({
           type="button"
           disabled={isBusy}
           onClick={onBackToBrief}
-          className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/30 disabled:opacity-50"
+          className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/30 disabled:opacity-50"
         >
-          Back to Brief
+          Back
         </button>
 
         <button
           type="button"
           disabled={isBusy}
           onClick={onConfirm}
-          className="rounded-lg bg-[#1E4EEB] px-6 py-2.5 text-sm font-medium text-white transition hover:bg-[#173DC2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/40 disabled:opacity-60"
+          className="rounded-xl bg-[#1E4EEB] px-6 py-2.5 text-sm font-medium text-white transition hover:bg-[#173DC2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/40 disabled:opacity-60"
         >
-          {isBusy ? "Searching vendors..." : "Search & Review Vendors"}
+          {isBusy ? "Finding vendors..." : "Find Vendors"}
         </button>
       </div>
     </div>

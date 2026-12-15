@@ -9,7 +9,11 @@ import { EventCalendarView } from "@/components/EventCalendarView";
 import { NumericInput } from "@/components/NumericInput";
 import { ThinkingCard } from "@/components/ThinkingCard";
 import { buildGoogleCalendarUrl } from "@/lib/calendar";
-import { formatMoney, isSafeHttpUrl } from "@/lib/format";
+import {
+  formatMoney,
+  friendlyAssistantInfo,
+  isSafeHttpUrl,
+} from "@/lib/format";
 import type {
   AgentLogEntry,
   AgentName,
@@ -172,7 +176,7 @@ export function PlanResultsPanel({
       : 0;
 
   const navItems: Array<{ id: WorkspaceSection; label: string; meta?: string }> = [
-    { id: "overview", label: "Overview" },
+    { id: "overview", label: "Summary" },
     {
       id: "schedule",
       label: "Schedule",
@@ -194,7 +198,11 @@ export function PlanResultsPanel({
       meta: plan ? `${completedCount}/${plan.checklist.length}` : "—",
     },
     { id: "vendors", label: "Vendors", meta: String(vendors.length) },
-    { id: "view-run", label: "View Run", meta: isBusy ? "Live" : String(logs.length) },
+    {
+      id: "view-run",
+      label: "AI Progress",
+      meta: isBusy ? "Live" : String(logs.length),
+    },
   ];
 
   const filteredChecklist = plan
@@ -204,23 +212,33 @@ export function PlanResultsPanel({
     : [];
 
   return (
-    <div className="flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white md:flex-row">
-      {/* Left Sidebar Navigation */}
-      <aside className="flex shrink-0 flex-col justify-between border-b border-slate-200 bg-slate-50/70 p-3 md:w-60 md:border-b-0 md:border-r">
-        <div className="space-y-4">
-          <div className="px-2 pt-1">
-            <div className="truncate text-sm font-semibold text-[#0F1E3D]">
+    <div className="flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white md:flex-row">
+      {/* Left Sidebar Navigation — scrollable on tight screens so bottom buttons never clip */}
+      <aside className="flex min-h-0 shrink-0 flex-col justify-between overflow-y-auto border-b border-slate-200/80 bg-slate-50/50 p-3 md:w-60 md:border-b-0 md:border-r">
+        <div className="space-y-3">
+          <div className="px-2 pt-0.5">
+            <div className="truncate text-sm font-semibold text-[#16233B]">
               {input.eventType}
             </div>
-            <div className="mt-0.5 font-mono text-[11px] text-slate-500">
-              {input.date} · {input.guests} guests
+            <div className="mt-0.5 flex items-center justify-between gap-2 font-mono text-[11px] text-slate-500">
+              <span>
+                {input.date} · {input.guests} guests
+              </span>
+              {savedAtLabel && (
+                <span
+                  title={`Saved at ${savedAtLabel}`}
+                  className="rounded bg-emerald-50 px-1.5 py-0.5 font-sans text-[10px] font-medium text-emerald-700"
+                >
+                  Saved
+                </span>
+              )}
             </div>
           </div>
 
           {plans.length > 1 && (
             <div className="px-2">
               <div className="mb-1 text-[11px] font-medium text-slate-500">
-                Draft Version
+                Plan Draft
               </div>
               <div className="flex gap-1 rounded-lg border border-slate-200 bg-white p-0.5">
                 {plans.map((p, idx) => (
@@ -228,13 +246,13 @@ export function PlanResultsPanel({
                     key={p.version}
                     type="button"
                     onClick={() => onSelectVersion(idx)}
-                    className={`flex-1 rounded-md py-1 font-mono text-xs transition ${
+                    className={`flex-1 rounded-md py-1 text-xs font-medium transition ${
                       idx === selectedVersionIndex
                         ? "bg-[#1E4EEB] text-white"
-                        : "text-slate-600 hover:text-[#0F1E3D]"
+                        : "text-slate-600 hover:text-[#16233B]"
                     }`}
                   >
-                    v{p.version}
+                    Draft {p.version}
                   </button>
                 ))}
               </div>
@@ -255,10 +273,10 @@ export function PlanResultsPanel({
                   disabled={disabled}
                   aria-current={active ? "page" : undefined}
                   onClick={() => onChangeSection(item.id)}
-                  className={`flex shrink-0 items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/30 disabled:opacity-40 ${
+                  className={`flex shrink-0 items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-left text-xs font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/30 disabled:opacity-40 ${
                     active
                       ? "bg-[#1E4EEB] text-white"
-                      : "text-slate-600 hover:bg-white hover:text-[#0F1E3D]"
+                      : "text-slate-600 hover:bg-white hover:text-[#16233B]"
                   }`}
                 >
                   <span>{item.label}</span>
@@ -278,7 +296,7 @@ export function PlanResultsPanel({
         </div>
 
         {/* Bottom Actions */}
-        <div className="mt-3 space-y-2 border-t border-slate-200 pt-3">
+        <div className="mt-3 shrink-0 space-y-2 border-t border-slate-200/80 pt-3">
           {plan && (
             <div className="relative">
               <button
@@ -287,7 +305,7 @@ export function PlanResultsPanel({
                 onClick={() => setExportOpen((v) => !v)}
                 className="flex w-full items-center justify-between rounded-lg bg-[#1E4EEB] px-3 py-2 text-xs font-medium text-white transition hover:bg-[#173DC2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/40"
               >
-                <span>Export Run-Sheet</span>
+                <span>Download Plan</span>
                 <span className="font-mono">{exportOpen ? "▴" : "▾"}</span>
               </button>
 
@@ -302,9 +320,9 @@ export function PlanResultsPanel({
                       );
                       await exportPlanAsDocx(input, plan, vendors);
                     }}
-                    className="block w-full rounded-md px-2.5 py-1.5 text-left text-[#0F1E3D] transition hover:bg-blue-50 hover:text-[#1E4EEB]"
+                    className="block w-full rounded-md px-2.5 py-1.5 text-left text-[#16233B] transition hover:bg-blue-50 hover:text-[#1E4EEB]"
                   >
-                    Word (.docx)
+                    Word document (.docx)
                   </button>
                   <button
                     type="button"
@@ -315,9 +333,9 @@ export function PlanResultsPanel({
                       );
                       await exportPlanAsPdf(input, plan, vendors);
                     }}
-                    className="block w-full rounded-md px-2.5 py-1.5 text-left text-[#0F1E3D] transition hover:bg-blue-50 hover:text-[#1E4EEB]"
+                    className="block w-full rounded-md px-2.5 py-1.5 text-left text-[#16233B] transition hover:bg-blue-50 hover:text-[#1E4EEB]"
                   >
-                    PDF (.pdf)
+                    PDF summary (.pdf)
                   </button>
                   <button
                     type="button"
@@ -328,28 +346,21 @@ export function PlanResultsPanel({
                       );
                       exportPlanAsIcs(input, plan);
                     }}
-                    className="block w-full rounded-md px-2.5 py-1.5 text-left text-[#0F1E3D] transition hover:bg-blue-50 hover:text-[#1E4EEB]"
+                    className="block w-full rounded-md px-2.5 py-1.5 text-left text-[#16233B] transition hover:bg-blue-50 hover:text-[#1E4EEB]"
                   >
-                    Calendar (.ics)
+                    Calendar file (.ics)
                   </button>
                   <a
                     href={buildGoogleCalendarUrl(input, plan)}
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={() => setExportOpen(false)}
-                    className="block w-full rounded-md px-2.5 py-1.5 text-left text-[#0F1E3D] transition hover:bg-blue-50 hover:text-[#1E4EEB]"
+                    className="block w-full rounded-md px-2.5 py-1.5 text-left text-[#16233B] transition hover:bg-blue-50 hover:text-[#1E4EEB]"
                   >
-                    Google Calendar ↗
+                    Add to Google Calendar ↗
                   </a>
                 </div>
               )}
-            </div>
-          )}
-
-          {savedAtLabel && (
-            <div className="flex items-center justify-between rounded-lg bg-emerald-50/70 px-2.5 py-1 text-[11px] text-emerald-700">
-              <span>Auto-saved</span>
-              <span className="font-mono">{savedAtLabel}</span>
             </div>
           )}
 
@@ -357,9 +368,9 @@ export function PlanResultsPanel({
             type="button"
             disabled={isBusy}
             onClick={onEditBrief}
-            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:border-slate-300 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/30 disabled:opacity-50"
+            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:border-blue-300 hover:bg-blue-50/40 hover:text-[#1E4EEB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/30 disabled:opacity-50"
           >
-            Edit Brief
+            Edit Details
           </button>
         </div>
       </aside>
@@ -368,103 +379,81 @@ export function PlanResultsPanel({
       <div
         ref={scrollContainerRef}
         onScroll={handleWorkspaceScroll}
-        className="relative min-h-0 flex-1 overflow-y-auto p-5 sm:p-6"
+        className={
+          activeSection === "calendar"
+            ? "relative flex min-h-0 flex-1 flex-col overflow-hidden p-4 sm:p-5"
+            : "relative min-h-0 flex-1 overflow-y-auto p-5 sm:p-6"
+        }
       >
         {activeSection === "overview" && plan && (
           <div className="animate-fade-slide space-y-5">
             <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 pb-3">
               <div>
-                <h2 className="text-lg font-semibold text-[#0F1E3D]">
-                  Overview · v{plan.version}
+                <h2 className="text-lg font-semibold text-[#16233B]">
+                  Summary · Draft {plan.version}
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-500">{plan.summary}</p>
               </div>
               {savedVsV1 > 0 && (
-                <span className="rounded-md bg-emerald-50 px-2.5 py-1 font-mono text-xs font-medium text-emerald-700">
-                  Saved {formatMoney(savedVsV1, input.currency)} from v1
+                <span className="rounded-full bg-emerald-50 px-3 py-1 font-mono text-xs font-medium text-emerald-700">
+                  Saved {formatMoney(savedVsV1, input.currency)}
                 </span>
               )}
             </div>
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div className="overflow-hidden rounded-xl border border-blue-200 bg-blue-50/40">
-                <div className="h-1 w-full bg-[#1E4EEB]" />
-                <div className="p-3.5">
-                  <div className="text-[11px] font-semibold text-[#1E4EEB]">
-                    Total Budget
-                  </div>
-                  <div className="mt-1 font-mono text-base font-bold text-[#0F1E3D]">
-                    {formatMoney(input.budget, input.currency)}
-                  </div>
+              <div className="rounded-xl border border-slate-200/80 bg-white p-3.5">
+                <div className="text-[11px] font-medium text-slate-500">
+                  Total Budget
+                </div>
+                <div className="mt-1 font-mono text-base font-semibold text-[#16233B]">
+                  {formatMoney(input.budget, input.currency)}
                 </div>
               </div>
-              <div className="overflow-hidden rounded-xl border border-indigo-200 bg-indigo-50/40">
-                <div className="h-1 w-full bg-indigo-600" />
-                <div className="p-3.5">
-                  <div className="text-[11px] font-semibold text-indigo-700">
-                    Planned Spend
-                  </div>
-                  <div
-                    className={`mt-1 font-mono text-base font-bold ${
-                      isOverBudget ? "text-red-600" : "text-indigo-700"
-                    }`}
-                  >
-                    {formatMoney(plan.totalAllocated, input.currency)}
-                  </div>
+              <div className="rounded-xl border border-slate-200/80 bg-white p-3.5">
+                <div className="text-[11px] font-medium text-slate-500">
+                  Planned Spend
                 </div>
-              </div>
-              <div
-                className={`overflow-hidden rounded-xl border ${
-                  remaining < 0
-                    ? "border-red-200 bg-red-50/40"
-                    : "border-emerald-200 bg-emerald-50/40"
-                }`}
-              >
                 <div
-                  className={`h-1 w-full ${
-                    remaining < 0 ? "bg-red-600" : "bg-emerald-600"
+                  className={`mt-1 font-mono text-base font-semibold ${
+                    isOverBudget ? "text-red-600" : "text-[#1E4EEB]"
                   }`}
-                />
-                <div className="p-3.5">
-                  <div
-                    className={`text-[11px] font-semibold ${
-                      remaining < 0 ? "text-red-700" : "text-emerald-700"
-                    }`}
-                  >
-                    Remaining
-                  </div>
-                  <div
-                    className={`mt-1 font-mono text-base font-bold ${
-                      remaining < 0 ? "text-red-600" : "text-emerald-700"
-                    }`}
-                  >
-                    {formatMoney(remaining, input.currency)}
-                  </div>
+                >
+                  {formatMoney(plan.totalAllocated, input.currency)}
                 </div>
               </div>
-              <div className="overflow-hidden rounded-xl border border-amber-200 bg-amber-50/40">
-                <div className="h-1 w-full bg-amber-500" />
-                <div className="p-3.5">
-                  <div className="text-[11px] font-semibold text-amber-800">
-                    Checklist
-                  </div>
-                  <div className="mt-1 font-mono text-base font-bold text-amber-900">
-                    {completedCount} of {plan.checklist.length} done
-                  </div>
+              <div className="rounded-xl border border-slate-200/80 bg-white p-3.5">
+                <div className="text-[11px] font-medium text-slate-500">
+                  Remaining
+                </div>
+                <div
+                  className={`mt-1 font-mono text-base font-semibold ${
+                    remaining < 0 ? "text-red-600" : "text-emerald-700"
+                  }`}
+                >
+                  {formatMoney(remaining, input.currency)}
+                </div>
+              </div>
+              <div className="rounded-xl border border-slate-200/80 bg-white p-3.5">
+                <div className="text-[11px] font-medium text-slate-500">
+                  Tasks Done
+                </div>
+                <div className="mt-1 font-mono text-base font-semibold text-[#16233B]">
+                  {completedCount} of {plan.checklist.length}
                 </div>
               </div>
             </div>
 
-            {/* Ask Agents to Adjust */}
+            {/* Ask AI to Adjust */}
             {onAdjustPlan && (
-              <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <h3 className="text-xs font-semibold text-[#0F1E3D]">
-                      Ask Agents to Adjust
+                    <h3 className="text-xs font-semibold text-[#16233B]">
+                      Need a change? Ask AI
                     </h3>
                     <p className="text-[11px] text-slate-500">
-                      Request a live schedule tweak, meal change, or budget trim — creates a verified new version.
+                      Describe any schedule change or cost cut — creates a fresh checked draft.
                     </p>
                   </div>
                 </div>
@@ -517,8 +506,8 @@ export function PlanResultsPanel({
                 {activeAgent && (
                   <div className="mt-3">
                     <ThinkingCard
-                      title={activeAgent.name}
-                      role={activeAgent.role}
+                      title={friendlyAssistantInfo(activeAgent.name).label}
+                      role={friendlyAssistantInfo(activeAgent.name).role}
                       message={activeAgent.message}
                       startedAt={activeAgent.startedAt}
                     />
@@ -533,17 +522,17 @@ export function PlanResultsPanel({
               </div>
             )}
 
-            {/* Collapsible Brief Details */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+            {/* Collapsible Event Details */}
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-4">
               <button
                 type="button"
                 aria-expanded={showBriefDetails}
                 onClick={() => setShowBriefDetails((v) => !v)}
-                className="flex w-full items-center justify-between rounded-lg text-left text-xs font-semibold text-[#0F1E3D] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/30"
+                className="flex w-full items-center justify-between rounded-lg text-left text-xs font-semibold text-[#16233B] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/30"
               >
-                <span>Event Brief Details</span>
+                <span>Your Event Details</span>
                 <span className="font-mono text-[#1E4EEB]">
-                  {showBriefDetails ? "Hide" : "Expand"}
+                  {showBriefDetails ? "Hide" : "Show"}
                 </span>
               </button>
 
@@ -603,10 +592,10 @@ export function PlanResultsPanel({
         {activeSection === "schedule" && plan && (
           <div className="animate-fade-slide">
             <div className="mb-4 border-b border-slate-100 pb-3">
-              <h2 className="text-lg font-semibold text-[#0F1E3D]">Schedule</h2>
+              <h2 className="text-lg font-semibold text-[#16233B]">Schedule</h2>
               <p className="mt-0.5 text-xs text-slate-500">
-                Chronological run-sheet. Click &quot;Details&quot; on any block
-                to expand notes.
+                Your day-by-day event timeline. Click &quot;Details&quot; on any
+                block for extra notes.
               </p>
             </div>
 
@@ -671,17 +660,17 @@ export function PlanResultsPanel({
           <div className="animate-fade-slide space-y-5">
             <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-slate-100 pb-3">
               <div>
-                <h2 className="text-lg font-semibold text-[#0F1E3D]">
-                  Budget Split
+                <h2 className="text-lg font-semibold text-[#16233B]">
+                  Budget
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-500">
                   Edit any amount directly to adjust your spend. Totals update
-                  live.
+                  automatically.
                 </p>
               </div>
               {savedVsV1 > 0 && (
                 <span className="rounded-md bg-emerald-50 px-2.5 py-1 font-mono text-xs font-medium text-emerald-700">
-                  Saved {formatMoney(savedVsV1, input.currency)} vs v1
+                  Saved {formatMoney(savedVsV1, input.currency)} vs Draft 1
                 </span>
               )}
             </div>
@@ -927,13 +916,13 @@ export function PlanResultsPanel({
         {activeSection === "vendors" && (
           <div className="animate-fade-slide space-y-4">
             <div className="border-b border-slate-100 pb-3">
-              <h2 className="text-lg font-semibold text-[#0F1E3D]">
-                Vendors &amp; Quotes
-              </h2>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Real search results near {input.location}. You can edit any
-                estimated baseline amount below.
-              </p>
+                <h2 className="text-lg font-semibold text-[#16233B]">
+                  Vendors &amp; Services
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Options and estimates near {input.location}. You can edit any
+                  estimated amount below.
+                </p>
             </div>
 
             {vendors.length === 0 ? (

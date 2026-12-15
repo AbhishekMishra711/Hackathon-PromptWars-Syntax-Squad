@@ -28,18 +28,18 @@ interface VendorReviewPanelProps {
 const CATEGORY_THEMES = [
   {
     dot: "bg-amber-500",
-    card: "border-amber-200/80 bg-amber-50/35",
-    pill: "bg-amber-100/80 text-amber-900",
+    card: "border-slate-200/80 bg-[#FAFBFE]",
+    pill: "bg-amber-50 text-amber-800 border border-amber-200/70",
   },
   {
     dot: "bg-[#1E4EEB]",
-    card: "border-blue-200/80 bg-blue-50/35",
-    pill: "bg-blue-100/80 text-[#1E4EEB]",
+    card: "border-slate-200/80 bg-[#FAFBFE]",
+    pill: "bg-blue-50 text-[#1E4EEB] border border-blue-200/70",
   },
   {
     dot: "bg-teal-600",
-    card: "border-teal-200/80 bg-teal-50/35",
-    pill: "bg-teal-100/80 text-teal-800",
+    card: "border-slate-200/80 bg-[#FAFBFE]",
+    pill: "bg-teal-50 text-teal-800 border border-teal-200/70",
   },
   {
     dot: "bg-indigo-500",
@@ -249,14 +249,13 @@ export function VendorReviewPanel({
   };
 
   return (
-    <div className="mx-auto w-full max-w-3xl animate-fade-slide rounded-2xl border border-slate-200 bg-white p-6">
+    <div className="mx-auto w-full max-w-3xl animate-fade-slide rounded-2xl border border-slate-200/80 bg-white p-6">
       <div className="border-b border-slate-100 pb-4">
-        <h2 className="text-lg font-semibold text-[#0F1E3D]">
+        <h2 className="text-lg font-semibold text-[#16233B]">
           Vendor options near {location}
         </h2>
         <p className="mt-0.5 text-xs text-slate-500">
-          Review the options found below. Click Continue under the one you want
-          to use, adjust the city estimate, or enter your own vendor.
+          Pick an option below, edit any estimated cost, or add your own vendor.
         </p>
       </div>
 
@@ -636,7 +635,7 @@ export function VendorReviewPanel({
           type="button"
           disabled={isBusy}
           onClick={onBackToIntake}
-          className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
+          className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
         >
           Back
         </button>
@@ -645,11 +644,9 @@ export function VendorReviewPanel({
           type="button"
           disabled={isBusy}
           onClick={proceedWithRemainingDefaults}
-          className="rounded-lg bg-[#1E4EEB] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#173DC2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/40 disabled:opacity-60"
+          className="rounded-xl bg-[#1E4EEB] px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#173DC2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/40 disabled:opacity-60"
         >
-          {allConfirmed
-            ? "Build Plan Now"
-            : "Continue with Current Selections"}
+          {allConfirmed ? "Create My Plan" : "Create Plan with Selections"}
         </button>
       </div>
     </div>

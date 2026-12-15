@@ -43,10 +43,10 @@ export async function runMastermindAgent(
   const daysUntilEvent = computeDaysUntil(input.date);
   const perGuestBudget = Math.round(input.budget / Math.max(1, input.guests));
 
-  const systemPrompt = `You are Mastermind, the event planner.
-Analyze all event details and break the work into 4-6 clear tasks for Workhorse.
+  const systemPrompt = `You are the Event Planner assistant.
+Analyze all event details and break the work into 4-6 clear tasks for the Schedule & Budget Builder.
 Also list the concrete rental or vendor items needed for this event in "requiredRentals" (only include items that actually apply — e.g. skip Venue if venueBooked is true, skip Catering if foodType is None and mealsNeeded is empty, include Tent/Canopy if Outdoor/Hybrid, include Chairs/Seating if needed, Sound/AV if avAndLivestream is not None, Decor, Photography if not None).
-Keep "summary" to 1-2 short plain sentences.
+Keep "summary" to 1-2 short plain sentences written in friendly everyday English (avoid internal code names).
 Provide 3-5 factual "reasoningSteps" describing what you considered (guest count, per-guest budget, indoor/outdoor, meals, AV, lead time) and what you decided and why.
 
 Return ONLY valid JSON:
@@ -131,7 +131,7 @@ export async function runWorkhorseAgent(
       ? revisionContext.version
       : 1;
 
-  const systemPrompt = `You are Workhorse, the execution specialist. Complete Mastermind's tasks to produce a practical Schedule, Budget Split, and Checklist.
+  const systemPrompt = `You are the Schedule & Budget Builder assistant. Complete the planner's tasks to produce a practical Schedule, Budget Split, and Checklist in plain everyday English.
 CRITICAL RULES:
 1. Budget Ceiling & Smart Savings:
    - Total of all "allocatedAmount" in budgetSplit MUST be <= ${input.budget} (${input.currency}) and MUST include a Contingency Buffer category around ${input.contingencyPercent}% of the planned spend (or budget).
@@ -145,7 +145,7 @@ CRITICAL RULES:
 4. Checklist must have 8-12 practical items across "Pre-Event", "Day-Of", and "Post-Event" reflecting parking, security (${input.securityNeeded ? "yes" : "no"}), volunteers (${input.volunteersCount}), accessibility (${input.accessibilityNeeds}), AV (${input.avAndLivestream}), and vendor confirmations.
 5. On revision rounds (v2+), fix every flagged issue AND trim any unnecessary overspend or inflated category where realistic, so the organizer saves money without hurting quality. List every fix or savings clearly in "changesApplied".
 6. Keep "summary" to 1-2 short plain sentences.
-6. Provide 3-6 factual "reasoningSteps" showing what you considered, what vendor quotes/estimates you applied, and (if revising) what Devil's Advocate flagged and how you fixed it.
+7. Provide 3-6 factual "reasoningSteps" showing what you considered, what vendor quotes/estimates you applied, and (if revising) what the Quality Checker flagged and how you fixed it.
 
 Return ONLY valid JSON:
 {
@@ -338,7 +338,7 @@ export async function runDevilsAdvocateAgent(
     precomputedPythonIssues ??
     (await runPythonValidator(input, plan)).issues;
 
-  const systemPrompt = `You are Devil's Advocate, the practical event reviewer.
+  const systemPrompt = `You are the Quality Checker assistant, reviewing the event plan for real practical mistakes in plain everyday English.
 Check the plan for real operational mistakes:
 - Unrealistic per-guest food/venue budgets for ${input.guests} guests in ${input.location}
 - Unnecessary budget padding: if the event budget is generous for ${input.guests} guests (or venue/vendors are in-house) and Workhorse padded categories just to hit 100% of ${input.currency} ${input.budget}, flag the padded line(s) with a realistic reduction so the organizer saves money where possible.
@@ -423,8 +423,8 @@ ${JSON.stringify(plan)}`;
     revisionBrief:
       data.revisionBrief ||
       (approved
-        ? "No remaining issues. Plan approved."
-        : "Sent flagged issues back to Workhorse."),
+        ? "Everything looks solid. Plan approved."
+        : "Sent flagged items back to refine the next draft."),
   };
 
   return { output: normalized, modelUsed };
