@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { NumericInput } from "@/components/NumericInput";
 import { ThinkingCard } from "@/components/ThinkingCard";
 import {
   getFutureIsoDate,
@@ -419,20 +420,25 @@ export function EventBriefForm({
             >
               Budget
             </label>
-            <input
+            <NumericInput
               id="event-budget"
-              type="number"
+              min={0}
               value={input.budget || ""}
-              onChange={(e) => {
+              onChangeEmpty={() => {
                 setFieldErrors((p) => ({
                   ...p,
                   budget: undefined,
                   feasibility: undefined,
                 }));
-                onChange({
-                  ...input,
-                  budget: Math.max(0, Number(e.target.value)),
-                });
+                onChange({ ...input, budget: 0 });
+              }}
+              onChangeNumber={(next) => {
+                setFieldErrors((p) => ({
+                  ...p,
+                  budget: undefined,
+                  feasibility: undefined,
+                }));
+                onChange({ ...input, budget: next });
               }}
               className={`${inputCls} font-mono`}
             />
@@ -476,20 +482,25 @@ export function EventBriefForm({
             >
               Guests
             </label>
-            <input
+            <NumericInput
               id="event-guests"
-              type="number"
+              min={1}
               value={input.guests || ""}
-              onChange={(e) => {
+              onChangeEmpty={() => {
                 setFieldErrors((p) => ({
                   ...p,
                   guests: undefined,
                   feasibility: undefined,
                 }));
-                onChange({
-                  ...input,
-                  guests: Math.max(0, Number(e.target.value)),
-                });
+                onChange({ ...input, guests: 0 });
+              }}
+              onChangeNumber={(next) => {
+                setFieldErrors((p) => ({
+                  ...p,
+                  guests: undefined,
+                  feasibility: undefined,
+                }));
+                onChange({ ...input, guests: next });
               }}
               className={`${inputCls} font-mono`}
             />
@@ -558,16 +569,12 @@ export function EventBriefForm({
                   <label className="mb-1 block text-[11px] text-slate-600">
                     Duration (hrs)
                   </label>
-                  <input
-                    type="number"
-                    step="0.5"
+                  <NumericInput
+                    step={0.5}
                     min={1}
                     value={input.durationHours}
-                    onChange={(e) =>
-                      onChange({
-                        ...input,
-                        durationHours: Math.max(1, Number(e.target.value)),
-                      })
+                    onChangeNumber={(next) =>
+                      onChange({ ...input, durationHours: next })
                     }
                     className="w-full rounded-lg border border-slate-300 px-2 py-1.5 font-mono text-xs focus:border-[#1E4EEB] focus:outline-none"
                   />
@@ -751,15 +758,11 @@ export function EventBriefForm({
                   <label className="mb-1 block text-[11px] text-slate-600">
                     Staff / Volunteers
                   </label>
-                  <input
-                    type="number"
+                  <NumericInput
                     min={0}
                     value={input.volunteersCount}
-                    onChange={(e) =>
-                      onChange({
-                        ...input,
-                        volunteersCount: Math.max(0, Number(e.target.value)),
-                      })
+                    onChangeNumber={(next) =>
+                      onChange({ ...input, volunteersCount: next })
                     }
                     className="w-full rounded-lg border border-slate-300 px-2 py-1.5 font-mono text-xs focus:border-[#1E4EEB] focus:outline-none"
                   />
@@ -768,19 +771,12 @@ export function EventBriefForm({
                   <label className="mb-1 block text-[11px] text-slate-600">
                     Buffer %
                   </label>
-                  <input
-                    type="number"
+                  <NumericInput
                     min={0}
                     max={30}
                     value={input.contingencyPercent}
-                    onChange={(e) =>
-                      onChange({
-                        ...input,
-                        contingencyPercent: Math.max(
-                          0,
-                          Math.min(30, Number(e.target.value))
-                        ),
-                      })
+                    onChangeNumber={(next) =>
+                      onChange({ ...input, contingencyPercent: next })
                     }
                     className="w-full rounded-lg border border-slate-300 px-2 py-1.5 font-mono text-xs focus:border-[#1E4EEB] focus:outline-none"
                   />

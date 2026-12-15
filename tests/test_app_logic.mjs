@@ -215,4 +215,10 @@ test("vendor search disambiguates city/locality and blocks job listings", () => 
   assert.match(src, /extractCityParts/);
   assert.match(src, /naukri\.com/);
   assert.match(src, /STRICT RULES:/);
+  assert.match(src, /getCategoryBudgetBand/);
+});
+
+test("NumericInput strips leading zeros cleanly when typing", () => {
+  const src = fs.readFileSync(path.join(ROOT, "src/components/NumericInput.tsx"), "utf8");
+  assert.match(src, /replace\(\/\^0\+\(\?=\\d\)\//);
 });

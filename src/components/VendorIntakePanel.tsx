@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { NumericInput } from "@/components/NumericInput";
 import { ThinkingCard } from "@/components/ThinkingCard";
 import type { CurrencyCode, VendorIntakeItem } from "@/types/planner";
 
@@ -53,6 +54,7 @@ export function VendorIntakePanel({
   const [newServiceName, setNewServiceName] = useState("");
   const [newServiceCategory, setNewServiceCategory] =
     useState("Logistics & Staff");
+  const [customCategoryName, setCustomCategoryName] = useState("");
 
   useEffect(() => {
     if (isBusy) {
@@ -158,15 +160,14 @@ export function VendorIntakePanel({
                   placeholder="Vendor name"
                   className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#0F1E3D] focus:border-[#1E4EEB] focus:outline-none focus:ring-2 focus:ring-[#1E4EEB]/20"
                 />
-                <input
-                  type="number"
+                <NumericInput
                   min={0}
                   value={item.ownVendorPrice}
-                  onChange={(e) =>
-                    onUpdateItem(item.id, {
-                      ownVendorPrice:
-                        e.target.value === "" ? "" : Number(e.target.value),
-                    })
+                  onChangeEmpty={() =>
+                    onUpdateItem(item.id, { ownVendorPrice: "" })
+                  }
+                  onChangeNumber={(next) =>
+                    onUpdateItem(item.id, { ownVendorPrice: next })
                   }
                   placeholder={`Price (${currency}, 0 if in-house)`}
                   className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-[#0F1E3D] focus:border-[#1E4EEB] focus:outline-none focus:ring-2 focus:ring-[#1E4EEB]/20"
@@ -202,21 +203,41 @@ export function VendorIntakePanel({
                   {cat}
                 </option>
               ))}
+              <option value="__other__">Other (specify)</option>
             </select>
             <button
               type="button"
-              disabled={isBusy || !newServiceName.trim()}
+              disabled={
+                isBusy ||
+                !newServiceName.trim() ||
+                (newServiceCategory === "__other__" && !customCategoryName.trim())
+              }
               onClick={() => {
                 const clean = newServiceName.trim();
+                const resolvedCategory =
+                  newServiceCategory === "__other__"
+                    ? customCategoryName.trim() || "Custom Service"
+                    : newServiceCategory;
                 if (!clean) return;
-                onAddItem(clean, newServiceCategory);
+                onAddItem(clean, resolvedCategory);
                 setNewServiceName("");
+                setCustomCategoryName("");
               }}
               className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-medium text-[#1E4EEB] transition hover:bg-blue-100 disabled:opacity-40"
             >
               + Add
             </button>
           </div>
+          {newServiceCategory === "__other__" && (
+            <input
+              type="text"
+              disabled={isBusy}
+              value={customCategoryName}
+              onChange={(e) => setCustomCategoryName(e.target.value)}
+              placeholder="Specify category (e.g. Hospitality, Merchandise)"
+              className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#0F1E3D] focus:border-[#1E4EEB] focus:outline-none"
+            />
+          )}
         </div>
       )}
 

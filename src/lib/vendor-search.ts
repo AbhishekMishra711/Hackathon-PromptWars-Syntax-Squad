@@ -423,29 +423,109 @@ async function runRealWebSearch(
   return { hits: [], provider: "None" };
 }
 
+export function getCategoryBudgetBand(
+  itemName: string,
+  category: string,
+  totalBudget: number,
+  reason = ""
+): {
+  defaultAmount: number;
+  maxCap: number;
+  label: string;
+} {
+  const combined = `${itemName} ${category} ${reason}`.toLowerCase();
+  let defaultShare = 0.09;
+  let maxShare = 0.16;
+  let label = "event service";
+
+  if (/cater|food|snack|meal|lunch|dinner|beverage/.test(combined)) {
+    defaultShare = 0.44;
+    maxShare = 0.58;
+    label = "catering";
+  } else if (/venue|hall|auditorium|banquet/.test(combined)) {
+    defaultShare = 0.24;
+    maxShare = 0.36;
+    label = "venue";
+  } else if (/decor|stage|flower|atmosphere|theme/.test(combined)) {
+    if (/minimal|simple|basic/.test(combined)) {
+      defaultShare = 0.06;
+      maxShare = 0.1;
+      label = "minimal decor";
+    } else if (/themed|grand|luxury/.test(combined)) {
+      defaultShare = 0.15;
+      maxShare = 0.24;
+      label = "themed decor";
+    } else {
+      defaultShare = 0.1;
+      maxShare = 0.16;
+      label = "standard decor";
+    }
+  } else if (/photo|video|media|camera|drone/.test(combined)) {
+    if (/photo\s*only/.test(combined)) {
+      defaultShare = 0.08;
+      maxShare = 0.14;
+    } else {
+      defaultShare = 0.13;
+      maxShare = 0.2;
+    }
+    label = "photography & media";
+  } else if (/sound|av|audio|mic|projector|livestream|lighting|led/.test(combined)) {
+    if (/basic|mic/.test(combined)) {
+      defaultShare = 0.08;
+      maxShare = 0.14;
+    } else {
+      defaultShare = 0.14;
+      maxShare = 0.22;
+    }
+    label = "AV & sound";
+  } else if (/chair|table|furniture|tent|canopy|seating/.test(combined)) {
+    defaultShare = 0.1;
+    maxShare = 0.16;
+    label = "seating & furniture";
+  } else if (/security|guard|parking|staff|volunteer|clean/.test(combined)) {
+    defaultShare = 0.06;
+    maxShare = 0.12;
+    label = "logistics & staffing";
+  }
+
+  return {
+    defaultAmount: Math.max(500, Math.round(totalBudget * defaultShare)),
+    maxCap: Math.max(1500, Math.round(totalBudget * maxShare)),
+    label,
+  };
+}
+
 async function estimateAverageCost(params: {
   itemName: string;
   category: string;
+  reason?: string;
   location: string;
   guests: number;
   totalBudget: number;
   currency: CurrencyCode;
 }): Promise<number> {
-  const safeCap = Math.max(1000, Math.round(params.totalBudget * 0.55));
+  const band = getCategoryBudgetBand(
+    params.itemName,
+    params.category,
+    params.totalBudget,
+    params.reason
+  );
   try {
     const { data } = await callGeminiJson<{ estimatedTotal: number }>({
-      systemPrompt: `Estimate a realistic city average cost (single integer in ${params.currency}) for this specific event resource in ${params.location} for ${params.guests} guests, keeping it practical for a total event budget of ${params.currency} ${params.totalBudget}. Do NOT exceed ${safeCap}. Return ONLY valid JSON: {"estimatedTotal": number}.`,
-      userPrompt: `Resource: ${params.itemName} (${params.category}) | City: ${params.location} | Guests: ${params.guests} | Total Budget: ${params.currency} ${params.totalBudget}.`,
+      systemPrompt: `Estimate a realistic city average cost (single integer in ${params.currency}) for ${band.label} ("${params.itemName}") in ${params.location} for ${params.guests} guests.
+This is ONLY ONE category inside a total event budget of ${params.currency} ${params.totalBudget}, so keep it proportional to ${params.itemName} (~${params.currency} ${band.defaultAmount} typical, NEVER exceeding ${params.currency} ${band.maxCap}).
+Return ONLY valid JSON: {"estimatedTotal": number}.`,
+      userPrompt: `Resource: ${params.itemName} (${params.category}) | Notes: ${params.reason || "Standard"} | City: ${params.location} | Guests: ${params.guests} | Total Budget: ${params.currency} ${params.totalBudget}.`,
       temperature: 0.2,
     });
     const num = Math.round(Number(data.estimatedTotal) || 0);
     if (num > 0) {
-      return Math.min(num, safeCap);
+      return Math.min(num, band.maxCap);
     }
   } catch {
     // Fallback proportional calculation
   }
-  return Math.max(1000, Math.round(params.totalBudget * 0.15));
+  return band.defaultAmount;
 }
 
 export async function resolveVendorsForItems(params: {
@@ -499,10 +579,18 @@ export async function resolveVendorsForItems(params: {
       params.location
     );
 
+    const band = getCategoryBudgetBand(
+      item.itemName,
+      item.category,
+      budgetCap,
+      item.reason
+    );
+
     if (hits.length === 0) {
       const avg = await estimateAverageCost({
         itemName: item.itemName,
         category: item.category,
+        reason: item.reason,
         location: params.location,
         guests: params.guests,
         totalBudget: budgetCap,
@@ -524,7 +612,7 @@ STRICT RULES:
 1. GEOGRAPHY & RELEVANCE: The event is in "${params.location}". Pick 2 or 3 options ONLY from SEARCH_RESULTS that serve "${params.location}" and are relevant to "${item.itemName}" (${item.category}). REJECT any result belonging to a clearly different city (e.g., Bengaluru/HSR/Delhi when the event is in Pune), job postings, login pages, Google Photos, or off-topic pages.
 2. "sourceUrl" MUST match one of the exact "url" strings in SEARCH_RESULTS. If a snippet lists a specific local vendor name with rates in "${params.location}", you may use that vendor name alongside the source's exact "url".
 3. "priceRange": Extract a tight realistic price range ONLY if a price/rate appears in that result's title or snippet. If NO price appears in that snippet, write: "price not found, please confirm with the vendor".
-4. ACCURATE "estimatedAverage": Provide a single positive integer in ${params.currency} for ${item.itemName} for ${params.guests} guests in ${params.location}. If snippets show a per-plate/per-guest rate (e.g., 350/plate), multiply appropriately by ${params.guests} guests (within practical bounds of a ${params.currency} ${budgetCap} budget).
+4. ACCURATE PROPORTIONAL "estimatedAverage": Provide a single realistic positive integer in ${params.currency} specifically for "${item.itemName}" (${band.label}) for ${params.guests} guests in ${params.location}. This item is ONLY ONE part of a ${params.currency} ${budgetCap} total event budget (typical share ~${params.currency} ${band.defaultAmount}, hard ceiling ${params.currency} ${band.maxCap}). For minimal decor or photography, keep it realistic for this budget — NEVER quote luxury/full-wedding rates!
 5. Set "isEstimate" to true if the price is per-plate/unconfirmed or approximate.
 
 Return ONLY valid JSON:
@@ -594,10 +682,11 @@ ${hits
       const rawAvg = Math.max(0, Math.round(Number(data.estimatedAverage) || 0));
       const estimatedAvg =
         rawAvg > 0
-          ? Math.min(rawAvg, Math.round(budgetCap * 0.6))
+          ? Math.min(rawAvg, band.maxCap)
           : await estimateAverageCost({
               itemName: item.itemName,
               category: item.category,
+              reason: item.reason,
               location: params.location,
               guests: params.guests,
               totalBudget: budgetCap,
@@ -620,6 +709,7 @@ ${hits
       const avg = await estimateAverageCost({
         itemName: item.itemName,
         category: item.category,
+        reason: item.reason,
         location: params.location,
         guests: params.guests,
         totalBudget: budgetCap,

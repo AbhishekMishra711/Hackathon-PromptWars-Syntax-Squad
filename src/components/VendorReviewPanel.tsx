@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { NumericInput } from "@/components/NumericInput";
 import { formatMoney, isSafeHttpUrl } from "@/lib/format";
 import type {
   CurrencyCode,
@@ -96,6 +97,7 @@ export function VendorReviewPanel({
   const [showAddExtra, setShowAddExtra] = useState(false);
   const [extraName, setExtraName] = useState("");
   const [extraCategory, setExtraCategory] = useState("Logistics & Staff");
+  const [extraCustomCategory, setExtraCustomCategory] = useState("");
   const [extraMode, setExtraMode] = useState<"search" | "own">("search");
   const [extraVendorName, setExtraVendorName] = useState("");
   const [extraVendorPrice, setExtraVendorPrice] = useState("");
@@ -327,14 +329,13 @@ export function VendorReviewPanel({
                           <label className="text-[11px] font-medium text-slate-700">
                             Estimated average ({currency}):
                           </label>
-                          <input
-                            type="number"
+                          <NumericInput
                             min={0}
                             value={estVal}
-                            onChange={(e) =>
+                            onChangeNumber={(next) =>
                               setEstimateOverrides((p) => ({
                                 ...p,
-                                [cat.itemId]: Math.max(0, Number(e.target.value)),
+                                [cat.itemId]: next,
                               }))
                             }
                             className="w-28 rounded-lg border border-slate-300 px-2.5 py-1 font-mono text-xs text-[#0F1E3D] focus:border-[#1E4EEB] focus:outline-none"
@@ -435,15 +436,20 @@ export function VendorReviewPanel({
                         placeholder="Vendor or option name"
                         className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs text-[#0F1E3D] focus:border-[#1E4EEB] focus:outline-none"
                       />
-                      <input
-                        type="number"
+                      <NumericInput
                         min={0}
                         aria-label={`Custom vendor price for ${cat.itemName}`}
-                        value={draft.price}
-                        onChange={(e) =>
+                        value={draft.price === "" ? "" : Number(draft.price)}
+                        onChangeEmpty={() =>
                           setCustomDrafts((p) => ({
                             ...p,
-                            [cat.itemId]: { ...draft, price: e.target.value },
+                            [cat.itemId]: { ...draft, price: "" },
+                          }))
+                        }
+                        onChangeNumber={(next) =>
+                          setCustomDrafts((p) => ({
+                            ...p,
+                            [cat.itemId]: { ...draft, price: String(next) },
                           }))
                         }
                         placeholder={`Price (${currency})`}
@@ -518,8 +524,19 @@ export function VendorReviewPanel({
                       {c}
                     </option>
                   ))}
+                  <option value="__other__">Other (specify)</option>
                 </select>
               </div>
+
+              {extraCategory === "__other__" && (
+                <input
+                  type="text"
+                  value={extraCustomCategory}
+                  onChange={(e) => setExtraCustomCategory(e.target.value)}
+                  placeholder="Specify category (e.g. Hospitality, Merchandise)"
+                  className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#0F1E3D] focus:border-[#1E4EEB] focus:outline-none"
+                />
+              )}
 
               <div className="flex flex-wrap items-center gap-4">
                 <label className="inline-flex cursor-pointer items-center gap-1.5 text-slate-700">
@@ -553,11 +570,11 @@ export function VendorReviewPanel({
                     placeholder="Vendor name"
                     className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#0F1E3D] focus:border-[#1E4EEB] focus:outline-none"
                   />
-                  <input
-                    type="number"
+                  <NumericInput
                     min={0}
-                    value={extraVendorPrice}
-                    onChange={(e) => setExtraVendorPrice(e.target.value)}
+                    value={extraVendorPrice === "" ? "" : Number(extraVendorPrice)}
+                    onChangeEmpty={() => setExtraVendorPrice("")}
+                    onChangeNumber={(next) => setExtraVendorPrice(String(next))}
                     placeholder={`Price (${currency})`}
                     className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-[#0F1E3D] focus:border-[#1E4EEB] focus:outline-none"
                   />
@@ -571,21 +588,28 @@ export function VendorReviewPanel({
                     isBusy ||
                     addingExtra ||
                     !extraName.trim() ||
+                    (extraCategory === "__other__" &&
+                      !extraCustomCategory.trim()) ||
                     (extraMode === "own" && !extraVendorName.trim())
                   }
                   onClick={async () => {
                     if (!extraName.trim()) return;
+                    const resolvedCategory =
+                      extraCategory === "__other__"
+                        ? extraCustomCategory.trim() || "Custom Service"
+                        : extraCategory;
                     setAddingExtra(true);
                     try {
                       await onAddExtraService({
                         itemName: extraName.trim(),
-                        category: extraCategory,
+                        category: resolvedCategory,
                         hasOwnVendor: extraMode === "own",
                         ownVendorName: extraVendorName.trim(),
                         ownVendorPrice:
                           extraVendorPrice === "" ? "" : Number(extraVendorPrice),
                       });
                       setExtraName("");
+                      setExtraCustomCategory("");
                       setExtraVendorName("");
                       setExtraVendorPrice("");
                       setShowAddExtra(false);

@@ -6,6 +6,7 @@ import {
   DiffAndIssuesBlock,
 } from "@/components/AgentPipelinePanel";
 import { EventCalendarView } from "@/components/EventCalendarView";
+import { NumericInput } from "@/components/NumericInput";
 import { ThinkingCard } from "@/components/ThinkingCard";
 import { buildGoogleCalendarUrl } from "@/lib/calendar";
 import { formatMoney, isSafeHttpUrl } from "@/lib/format";
@@ -768,16 +769,15 @@ export function PlanResultsPanel({
                           </span>
                         </td>
                         <td className="px-4 py-2 text-right">
-                          <input
-                            type="number"
+                          <NumericInput
                             min={0}
                             aria-label={`Amount for ${item.category}`}
                             value={item.allocatedAmount}
-                            onChange={(e) =>
+                            onChangeNumber={(next) =>
                               onUpdateBudgetAmount(
                                 selectedVersionIndex,
                                 item.id,
-                                Math.max(0, Number(e.target.value))
+                                next
                               )
                             }
                             className="w-28 rounded-md border border-slate-200 bg-white px-2 py-1 text-right font-mono text-xs text-[#0F1E3D] focus:border-[#1E4EEB] focus:outline-none focus:ring-2 focus:ring-[#1E4EEB]/20"
@@ -961,15 +961,11 @@ export function PlanResultsPanel({
                         {cat.estimatedAverage !== undefined && (
                           <label className="flex items-center gap-1.5 text-xs text-slate-600">
                             <span>Baseline ({input.currency}):</span>
-                            <input
-                              type="number"
+                            <NumericInput
                               min={0}
                               value={cat.estimatedAverage}
-                              onChange={(e) =>
-                                onUpdateVendorEstimate(
-                                  cat.itemId,
-                                  Math.max(0, Number(e.target.value))
-                                )
+                              onChangeNumber={(next) =>
+                                onUpdateVendorEstimate(cat.itemId, next)
                               }
                               className="w-24 rounded-md border border-slate-300 bg-white px-2 py-1 text-right font-mono text-xs text-[#0F1E3D] focus:border-[#1E4EEB] focus:outline-none"
                             />
