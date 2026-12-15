@@ -7,6 +7,7 @@ import {
   EventBriefForm,
 } from "@/components/EventBriefForm";
 import { HeroShowcase } from "@/components/HeroShowcase";
+import { ScrollytellingHero } from "@/components/ScrollytellingHero";
 import {
   PlanResultsPanel,
   type WorkspaceSection,
@@ -70,6 +71,7 @@ export default function HomePage() {
     null
   );
   const hydratedRef = useRef(false);
+  const mainScrollRef = useRef<HTMLElement | null>(null);
   const [savedAtLabel, setSavedAtLabel] = useState<string | null>(null);
 
   const hasExistingPlan = plans.length > 0;
@@ -745,7 +747,10 @@ export default function HomePage() {
         <div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto] items-center gap-4 px-5 py-3.5 sm:px-6 sm:py-4 md:grid-cols-[1fr_auto_1fr]">
           <button
             type="button"
-            onClick={() => setStage("landing")}
+            onClick={() => {
+              setStage("landing");
+              mainScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+            }}
             className="justify-self-start flex items-center gap-3 rounded-xl px-1 py-0.5 text-left transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/30"
           >
             <img
@@ -797,11 +802,28 @@ export default function HomePage() {
       </header>
 
       {/* Main Content Area */}
-      <main className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col overflow-y-auto px-5 py-3.5 sm:py-4">
+      <main
+        ref={mainScrollRef}
+        className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col overflow-y-auto px-5 py-3.5 sm:py-4"
+      >
         {stage === "landing" && (
-          <div className="flex min-h-full flex-col justify-between gap-4">
+          <div className="flex flex-col gap-6 pb-4">
+            <ScrollytellingHero
+              hasExistingPlan={hasExistingPlan}
+              onStartPlanning={() => setStage("form")}
+              onContinuePlan={() => setStage("results")}
+              onSkipToLauncher={() =>
+                document
+                  .getElementById("planner-launch")
+                  ?.scrollIntoView({ behavior: "smooth" })
+              }
+            />
+
             {/* Hero Section sized cleanly with 50/50 split */}
-            <section className="grid flex-1 grid-cols-1 items-center gap-6 rounded-2xl border border-slate-200 bg-white px-6 py-5 sm:px-9 sm:py-6 lg:grid-cols-2">
+            <section
+              id="planner-launch"
+              className="grid min-h-[420px] grid-cols-1 items-center gap-6 rounded-2xl border border-slate-200 bg-white px-6 py-6 sm:px-9 sm:py-8 lg:grid-cols-2"
+            >
               <div className="space-y-4">
                 <span className="inline-block rounded-lg bg-blue-50 px-3 py-1 text-xs font-semibold text-[#1E4EEB]">
                   Event Planning Workspace
