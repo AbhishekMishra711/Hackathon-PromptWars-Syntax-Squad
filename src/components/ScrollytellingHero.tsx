@@ -320,15 +320,15 @@ export function ScrollytellingHero({
           />
         </div>
 
-        {/* Bottom-right Skip Intro button so users can jump straight to the CTA */}
+        {/* Top-right Skip Intro button so users can jump straight to the CTA */}
         <button
           type="button"
           onClick={handleSkipIntro}
           aria-label="Skip intro animation and go to main section"
-          className={`absolute bottom-6 right-6 z-30 inline-flex items-center gap-1.5 rounded-full border border-slate-200/90 bg-white/90 px-4 py-2 text-xs font-medium text-[#16233B] backdrop-blur-md transition-all duration-300 hover:border-[#1E4EEB] hover:text-[#1E4EEB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/30 ${
+          className={`absolute right-6 top-6 z-30 inline-flex items-center gap-1.5 rounded-full border border-slate-200/90 bg-white/90 px-4 py-2 text-xs font-medium text-[#16233B] backdrop-blur-md transition-all duration-300 hover:border-[#1E4EEB] hover:text-[#1E4EEB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/30 ${
             finaleRatio < 0.55
               ? "translate-y-0 opacity-100"
-              : "pointer-events-none translate-y-2 opacity-0"
+              : "pointer-events-none -translate-y-2 opacity-0"
           }`}
         >
           <span>Skip intro</span>
