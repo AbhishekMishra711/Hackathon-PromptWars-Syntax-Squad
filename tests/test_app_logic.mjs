@@ -2,6 +2,19 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
+import ts from "typescript";
+
+async function importTsModule(relPath) {
+  const source = fs.readFileSync(path.join(process.cwd(), relPath), "utf8");
+  const { outputText } = ts.transpileModule(source, {
+    compilerOptions: {
+      module: ts.ModuleKind.ESNext,
+      target: ts.ScriptTarget.ES2022,
+    },
+  });
+  const encoded = Buffer.from(outputText, "utf8").toString("base64");
+  return import(`data:text/javascript;base64,${encoded}`);
+}
 
 // Verify security invariants & configuration across source files
 const ROOT = process.cwd();
@@ -60,4 +73,80 @@ test("in-house vendor with explicit 0 price is treated as zero cost, not missing
   const src = fs.readFileSync(path.join(ROOT, "src/lib/vendor-search.ts"), "utf8");
   assert.match(src, /in-house \/ no extra cost/);
   assert.match(src, /hasExplicitPrice/);
+});
+
+test("calendar generator creates valid RFC 5545 .ics and Google Calendar URLs", async () => {
+  const { buildGoogleCalendarUrl, generateIcsContent } =
+    await importTsModule("src/lib/calendar.ts");
+  const input = {
+    eventType: "Tech Meetup",
+    date: "2027-01-24",
+    location: "Pune, Shivajinagar",
+    budget: 50000,
+    guests: 120,
+    currency: "INR",
+    startTime: "09:30",
+    endTime: "17:30",
+    durationHours: 8,
+    setting: "Indoor",
+    venueBooked: true,
+    foodType: "Veg",
+    mealsNeeded: ["Snacks"],
+    seatingStyle: "Theater",
+    avAndLivestream: "Basic Mic & Projector",
+    decorationLevel: "Minimal",
+    photography: "Photo Only",
+    securityNeeded: false,
+    volunteersCount: 5,
+    parkingNeeded: true,
+    accessibilityNeeds: "",
+    contingencyPercent: 10,
+    notes: "",
+  };
+  const plan = {
+    version: 1,
+    summary: "Meetup run-sheet",
+    reasoningSteps: [],
+    schedule: [
+      {
+        id: "s1",
+        startTime: "09:30",
+        endTime: "10:30",
+        title: "Registration & Coffee",
+        owner: "Volunteer Desk",
+        notes: "Check badges, laptops",
+      },
+    ],
+    budgetSplit: [],
+    totalAllocated: 0,
+    checklist: [],
+    changesApplied: [],
+  };
+
+  const ics = generateIcsContent(input, plan);
+  assert.match(ics, /^BEGIN:VCALENDAR\r\n/);
+  assert.match(ics, /DTSTART:20270124T093000\r\n/);
+  assert.match(ics, /DTEND:20270124T173000\r\n/);
+  assert.match(ics, /SUMMARY:Registration & Coffee — Tech Meetup\r\n/);
+  assert.match(ics, /DESCRIPTION:Owner: Volunteer Desk\\nCheck badges\\, laptops\r\n/);
+  assert.match(ics, /\r\nEND:VCALENDAR\r\n$/);
+
+  const gcal = buildGoogleCalendarUrl(input, plan);
+  assert.match(gcal, /^https:\/\/calendar\.google\.com\/calendar\/render\?/);
+  assert.match(gcal, /dates=20270124T093000%2F20270124T173000/);
+});
+
+test("calendar grid aligns Monday-first and resolves checklist deadlines", async () => {
+  const { getMonthGridCells, resolveChecklistDate } =
+    await importTsModule("src/lib/calendar.ts");
+  const cells = getMonthGridCells(2027, 0); // January 2027 (starts Friday)
+  assert.equal(cells.length, 35);
+  assert.equal(cells[4].isoDate, "2027-01-01");
+  assert.equal(cells[4].inCurrentMonth, true);
+
+  const resolved = resolveChecklistDate(
+    { id: "c1", task: "Book AV", phase: "Pre-Event", deadline: "T-7 days", owner: "Ops" },
+    "2027-01-24"
+  );
+  assert.equal(resolved, "2027-01-17");
 });

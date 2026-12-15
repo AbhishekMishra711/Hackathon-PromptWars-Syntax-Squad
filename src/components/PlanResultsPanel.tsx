@@ -5,6 +5,8 @@ import {
   AgentPipelinePanel,
   DiffAndIssuesBlock,
 } from "@/components/AgentPipelinePanel";
+import { EventCalendarView } from "@/components/EventCalendarView";
+import { buildGoogleCalendarUrl } from "@/lib/calendar";
 import { formatMoney, isSafeHttpUrl } from "@/lib/format";
 import type {
   AgentLogEntry,
@@ -19,6 +21,7 @@ import type {
 export type WorkspaceSection =
   | "overview"
   | "schedule"
+  | "calendar"
   | "budget"
   | "checklist"
   | "vendors"
@@ -167,6 +170,11 @@ export function PlanResultsPanel({
       meta: plan ? String(plan.schedule.length) : "—",
     },
     {
+      id: "calendar",
+      label: "Calendar",
+      meta: input.date,
+    },
+    {
       id: "budget",
       label: "Budget",
       meta: plan ? formatMoney(plan.totalAllocated, input.currency) : "—",
@@ -302,6 +310,28 @@ export function PlanResultsPanel({
                   >
                     PDF (.pdf)
                   </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      setExportOpen(false);
+                      const { exportPlanAsIcs } = await import(
+                        "@/lib/exporters"
+                      );
+                      exportPlanAsIcs(input, plan);
+                    }}
+                    className="block w-full rounded-md px-2.5 py-1.5 text-left text-[#0F1E3D] transition hover:bg-blue-50 hover:text-[#1E4EEB]"
+                  >
+                    Calendar (.ics)
+                  </button>
+                  <a
+                    href={buildGoogleCalendarUrl(input, plan)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setExportOpen(false)}
+                    className="block w-full rounded-md px-2.5 py-1.5 text-left text-[#0F1E3D] transition hover:bg-blue-50 hover:text-[#1E4EEB]"
+                  >
+                    Google Calendar ↗
+                  </a>
                 </div>
               )}
             </div>
@@ -531,6 +561,16 @@ export function PlanResultsPanel({
               })}
             </ol>
           </div>
+        )}
+
+        {activeSection === "calendar" && plan && (
+          <EventCalendarView
+            input={input}
+            plan={plan}
+            onToggleChecklist={(itemId) =>
+              onToggleChecklist(selectedVersionIndex, itemId)
+            }
+          />
         )}
 
         {activeSection === "budget" && plan && (

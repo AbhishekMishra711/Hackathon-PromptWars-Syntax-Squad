@@ -12,9 +12,11 @@ import {
 } from "docx";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
+import { generateIcsContent } from "@/lib/calendar";
 import type {
   EventInput,
   EventPlan,
+  ScheduleItem,
   VendorCategoryResult,
 } from "@/types/planner";
 
@@ -369,4 +371,15 @@ export async function exportPlanAsPdf(
   }
 
   doc.save(`eventwise-${safeFileSlug(input.eventType)}-v${plan.version}.pdf`);
+}
+
+export function exportPlanAsIcs(
+  input: EventInput,
+  plan: EventPlan,
+  singleItem?: ScheduleItem
+) {
+  const ics = generateIcsContent(input, plan, singleItem);
+  const blob = new Blob([ics], { type: "text/calendar;charset=utf-8" });
+  const suffix = singleItem ? `-block-${safeFileSlug(singleItem.title)}` : `-v${plan.version}`;
+  triggerDownload(blob, `eventwise-${safeFileSlug(input.eventType)}${suffix}.ics`);
 }
