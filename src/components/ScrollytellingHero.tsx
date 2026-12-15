@@ -36,37 +36,37 @@ const BEATS = [
     id: "intro",
     min: 0.06,
     max: 0.17,
-    label: "One brief. Zero chaos.",
+    label: "Enter your event details once.",
   },
   {
     id: "vendors",
     min: 0.18,
     max: 0.32,
-    label: "Real vendors & timelines.",
+    label: "Find real local vendors near you.",
   },
   {
     id: "agents",
     min: 0.33,
     max: 0.47,
-    label: "Three AI agents. One checked plan.",
+    label: "Three assistants plan, check, and fix it.",
   },
   {
     id: "savings",
     min: 0.48,
     max: 0.62,
-    label: "Code-verified & cost-smart.",
+    label: "Cut extra spend and save money.",
   },
   {
     id: "calendar",
     min: 0.63,
     max: 0.76,
-    label: "Synced to Event Day.",
+    label: "Save dates straight to your calendar.",
   },
   {
     id: "export",
     min: 0.77,
     max: 0.87,
-    label: "Export Word, PDF & Calendar.",
+    label: "Download ready-to-share Word & PDF.",
   },
 ];
 
