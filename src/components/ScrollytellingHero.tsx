@@ -2,14 +2,16 @@
 
 import { useEffect, useRef, useState } from "react";
 
-const TOTAL_FRAMES = 60;
+const FRAMES_PER_CHAPTER = 60;
+const CHAPTER_FOLDERS = ["intro", "chapter2", "chapter3"] as const;
+const TOTAL_FRAMES = FRAMES_PER_CHAPTER * CHAPTER_FOLDERS.length;
 
-function frameSrc(index: number): string {
-  const num = String(Math.min(TOTAL_FRAMES, Math.max(1, index + 1))).padStart(
-    3,
-    "0"
-  );
-  return `/scrolly/intro/f_${num}.webp`;
+function frameSrc(globalIndex: number): string {
+  const clamped = Math.min(TOTAL_FRAMES - 1, Math.max(0, globalIndex));
+  const chapterIdx = Math.floor(clamped / FRAMES_PER_CHAPTER);
+  const localFrame = (clamped % FRAMES_PER_CHAPTER) + 1;
+  const folder = CHAPTER_FOLDERS[chapterIdx];
+  return `/scrolly/${folder}/f_${String(localFrame).padStart(3, "0")}.webp`;
 }
 
 interface ScrollytellingHeroProps {
@@ -21,28 +23,31 @@ interface ScrollytellingHeroProps {
 
 const CHAPTERS = [
   {
-    id: "brief",
-    min: 0.14,
-    max: 0.42,
+    id: "intro",
+    min: 0.08,
+    max: 0.34,
+    pill: "01 Intro",
     tag: "01 · Brief Once",
     title: "Capture every variable in seconds.",
-    body: "Set your date, city, guest count, and budget — with automatic location detection and built-in feasibility checks.",
+    body: "Enter your date, city, guest count, and budget once — with automatic location detection and realistic feasibility checks.",
   },
   {
     id: "vendors",
-    min: 0.43,
-    max: 0.72,
-    tag: "02 · Real Local Vendors",
-    title: "Sourced options near your venue.",
-    body: "Use your own vendors at exact quotes or browse verified local listings with realistic city-calibrated baselines.",
+    min: 0.35,
+    max: 0.67,
+    pill: "02 Vendors & Budget",
+    tag: "02 · Vendors, Timeline & Budget",
+    title: "Sourced local vendors and a verified split.",
+    body: "Pick real local providers near your venue or use your own quotes. Workhorse builds a clash-free timeline and saves surplus budget.",
   },
   {
     id: "verify",
-    min: 0.73,
+    min: 0.68,
     max: 1.01,
-    tag: "03 · Verified & Alive",
-    title: "Checked in code. Ready to adjust.",
-    body: "Three agents refine your run-sheet, save surplus budget, sync to Google/.ics Calendar, and export print-ready Word & PDF.",
+    pill: "03 Verify & Calendar",
+    tag: "03 · Verified & Calendar Ready",
+    title: "Checked in code. Ready to sync.",
+    body: "Devil's Advocate and Python catch math or timing flaws, adjust plans live, and export Word, PDF, and Google / .ics Calendar.",
   },
 ];
 
@@ -64,7 +69,7 @@ export function ScrollytellingHero({
   const [progress, setProgress] = useState(0);
   const [loadedCount, setLoadedCount] = useState(0);
 
-  // Preload frame 0 immediately, then warm remaining frames cleanly
+  // Preload frame 0 immediately, then chapter 1, then chapters 2 & 3
   useEffect(() => {
     let cancelled = false;
 
@@ -88,20 +93,26 @@ export function ScrollytellingHero({
     };
 
     loadFrame(0);
-    // Load key quartiles next, then fill the rest
-    const timer = window.setTimeout(() => {
-      for (let i = 1; i < TOTAL_FRAMES; i++) {
+    const t1 = window.setTimeout(() => {
+      for (let i = 1; i < FRAMES_PER_CHAPTER; i++) {
         loadFrame(i);
       }
-    }, 60);
+    }, 40);
+
+    const t2 = window.setTimeout(() => {
+      for (let i = FRAMES_PER_CHAPTER; i < TOTAL_FRAMES; i++) {
+        loadFrame(i);
+      }
+    }, 220);
 
     return () => {
       cancelled = true;
-      window.clearTimeout(timer);
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
     };
   }, []);
 
-  // Scroll listener + RAF frame scrubbing
+  // Scroll listener + RAF frame scrubbing across all 180 frames
   useEffect(() => {
     const runway = runwayRef.current;
     if (!runway) return;
@@ -132,7 +143,7 @@ export function ScrollytellingHero({
     let rafId = 0;
     const renderLoop = () => {
       const diff = targetFrameRef.current - currentFrameRef.current;
-      if (Math.abs(diff) > 0.04) {
+      if (Math.abs(diff) > 0.05) {
         currentFrameRef.current += diff * 0.24;
       } else {
         currentFrameRef.current = targetFrameRef.current;
@@ -151,7 +162,6 @@ export function ScrollytellingHero({
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
           lastDrawnRef.current = frameIdx;
         } else if (canvas && ctx) {
-          // Find nearest loaded frame so scrubbing never flashes blank
           for (let offset = 1; offset < TOTAL_FRAMES; offset++) {
             const fallback =
               imagesRef.current[frameIdx - offset] ||
@@ -186,28 +196,42 @@ export function ScrollytellingHero({
     (ch) => progress >= ch.min && progress <= ch.max
   );
 
-  const showOpeningCue = progress < 0.1;
+  const showOpeningCue = progress < 0.08;
 
   return (
     <section
       ref={runwayRef}
-      aria-label="Eventwise interactive introduction"
-      className="relative h-[270vh] w-full"
+      aria-label="Eventwise interactive scrollytelling showcase"
+      className="relative h-[380vh] w-full"
     >
       {/* Sticky full-viewport stage */}
       <div className="sticky top-0 flex h-[calc(100vh-118px)] min-h-[460px] w-full flex-col items-center justify-center overflow-hidden rounded-2xl border border-slate-200/80 bg-[#F7F8FA]">
-        {/* Top bar: subtle step progress + skip action */}
-        <div className="absolute inset-x-0 top-0 z-20 flex items-center justify-between gap-3 px-5 py-3.5 sm:px-7">
-          <div className="flex items-center gap-2">
-            <div className="h-1.5 w-28 overflow-hidden rounded-full bg-slate-200/80 sm:w-40">
+        {/* Top bar: progress, active chapter pills, and skip */}
+        <div className="absolute inset-x-0 top-0 z-20 flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 sm:px-7">
+          <div className="flex items-center gap-3">
+            <div className="h-1.5 w-24 overflow-hidden rounded-full bg-slate-200/80 sm:w-36">
               <div
                 style={{ width: `${Math.round(progress * 100)}%` }}
                 className="h-full rounded-full bg-[#1E4EEB] transition-[width] duration-75"
               />
             </div>
-            <span className="font-mono text-[11px] font-medium text-slate-500">
-              {String(Math.round(progress * 100)).padStart(2, "0")}%
-            </span>
+            <div className="hidden items-center gap-1.5 sm:flex">
+              {CHAPTERS.map((ch) => {
+                const isActive = activeChapter?.id === ch.id;
+                return (
+                  <span
+                    key={ch.id}
+                    className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition ${
+                      isActive
+                        ? "bg-blue-100 text-[#1E4EEB]"
+                        : "text-slate-400"
+                    }`}
+                  >
+                    {ch.pill}
+                  </span>
+                );
+              })}
+            </div>
           </div>
 
           <div className="flex items-center gap-2">
@@ -230,24 +254,24 @@ export function ScrollytellingHero({
           </div>
         </div>
 
-        {/* Canvas scrubbed by scroll */}
+        {/* Canvas scrubbed smoothly across 3 video chapters */}
         <div className="relative flex w-full max-w-4xl items-center justify-center px-4">
           <canvas
             ref={canvasRef}
             width={960}
             height={540}
-            aria-label="Eventwise animated logo scroll sequence"
+            aria-label="Eventwise animated scrollytelling canvas"
             className="aspect-video w-full max-h-[62vh] rounded-xl object-contain"
             style={{
               maskImage:
-                "radial-gradient(ellipse 88% 84% at 50% 50%, #000 72%, transparent 100%)",
+                "radial-gradient(ellipse 90% 86% at 50% 50%, #000 74%, transparent 100%)",
               WebkitMaskImage:
-                "radial-gradient(ellipse 88% 84% at 50% 50%, #000 72%, transparent 100%)",
+                "radial-gradient(ellipse 90% 86% at 50% 50%, #000 74%, transparent 100%)",
             }}
           />
         </div>
 
-        {/* Opening state: clean scroll cue at progress 0 */}
+        {/* Opening cue at scroll 0 */}
         <div
           className={`pointer-events-none absolute inset-x-0 bottom-6 z-20 flex flex-col items-center gap-1.5 transition-all duration-300 ${
             showOpeningCue
@@ -266,14 +290,17 @@ export function ScrollytellingHero({
           </span>
           {loadedCount < 10 && (
             <span className="text-[10px] text-slate-400">
-              Loading frames...
+              Preparing scenes...
             </span>
           )}
         </div>
 
-        {/* Scrollytelling beat overlay as user scrolls */}
+        {/* Chapter caption overlay synced to the active video beat */}
         {activeChapter && (
-          <div className="animate-fade-slide absolute inset-x-4 bottom-5 z-20 mx-auto max-w-xl rounded-2xl border border-slate-200/90 bg-white/92 px-5 py-4 shadow-sm backdrop-blur-md sm:inset-x-auto">
+          <div
+            key={activeChapter.id}
+            className="animate-fade-slide absolute inset-x-4 bottom-5 z-20 mx-auto max-w-xl rounded-2xl border border-slate-200/90 bg-white/92 px-5 py-4 shadow-sm backdrop-blur-md sm:inset-x-auto"
+          >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="rounded-md bg-blue-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#1E4EEB]">
                 {activeChapter.tag}
