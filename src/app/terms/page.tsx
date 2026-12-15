@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MarkIntroSeen } from "@/components/MarkIntroSeen";
 
 export const metadata = {
   title: "Terms & Conditions",
@@ -7,7 +8,8 @@ export const metadata = {
 
 export default function TermsPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-[#F8FAFC] text-[#0F1E3D]">
+    <div className="flex min-h-screen flex-col bg-[#F8FAFC] text-[#16233B]">
+      <MarkIntroSeen />
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
           <Link href="/" className="flex items-center gap-3">

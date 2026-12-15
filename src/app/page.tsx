@@ -7,6 +7,7 @@ import {
   EventBriefForm,
 } from "@/components/EventBriefForm";
 import { ScrollytellingHero } from "@/components/ScrollytellingHero";
+import { hasSeenIntro, markIntroSeen } from "@/lib/introState";
 import {
   PlanResultsPanel,
   type WorkspaceSection,
@@ -72,9 +73,19 @@ export default function HomePage() {
   const hydratedRef = useRef(false);
   const mainScrollRef = useRef<HTMLElement | null>(null);
   const [savedAtLabel, setSavedAtLabel] = useState<string | null>(null);
-  const [scrollyProgress, setScrollyProgress] = useState(0);
+  const [scrollyProgress, setScrollyProgress] = useState(() =>
+    hasSeenIntro() ? 1 : 0
+  );
 
   const isInCinematicLanding = stage === "landing" && scrollyProgress < 0.89;
+
+  const openStage = (nextStage: AppStage) => {
+    markIntroSeen();
+    if (nextStage === "landing") {
+      setScrollyProgress(1);
+    }
+    setStage(nextStage);
+  };
 
   const hasExistingPlan = plans.length > 0;
 
@@ -759,10 +770,7 @@ export default function HomePage() {
         <div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto] items-center gap-4 px-5 py-3.5 sm:px-6 sm:py-4 md:grid-cols-[1fr_auto_1fr]">
           <button
             type="button"
-            onClick={() => {
-              setStage("landing");
-              mainScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
-            }}
+            onClick={() => openStage("landing")}
             className="justify-self-start flex items-center gap-3 rounded-xl px-1 py-0.5 text-left transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/30"
           >
             <img
@@ -779,13 +787,25 @@ export default function HomePage() {
             aria-label="Primary"
             className="hidden items-center justify-center gap-6 text-xs font-medium text-slate-600 md:flex"
           >
-            <Link href="/about" className="transition hover:text-[#1E4EEB]">
+            <Link
+              href="/about"
+              onClick={markIntroSeen}
+              className="transition hover:text-[#1E4EEB]"
+            >
               About Us
             </Link>
-            <Link href="/terms" className="transition hover:text-[#1E4EEB]">
+            <Link
+              href="/terms"
+              onClick={markIntroSeen}
+              className="transition hover:text-[#1E4EEB]"
+            >
               Terms &amp; Conditions
             </Link>
-            <Link href="/privacy" className="transition hover:text-[#1E4EEB]">
+            <Link
+              href="/privacy"
+              onClick={markIntroSeen}
+              className="transition hover:text-[#1E4EEB]"
+            >
               Privacy Policy
             </Link>
           </nav>
@@ -794,7 +814,7 @@ export default function HomePage() {
             {hasExistingPlan && stage !== "results" && (
               <button
                 type="button"
-                onClick={() => setStage("results")}
+                onClick={() => openStage("results")}
                 className="rounded-xl bg-[#1E4EEB] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#173DC2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/40"
               >
                 Go to your plan
@@ -803,7 +823,7 @@ export default function HomePage() {
             {stage === "landing" && !hasExistingPlan && (
               <button
                 type="button"
-                onClick={() => setStage("form")}
+                onClick={() => openStage("form")}
                 className="rounded-xl bg-[#1E4EEB] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#173DC2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/40"
               >
                 Plan an event
@@ -825,10 +845,14 @@ export default function HomePage() {
         {stage === "landing" && (
           <ScrollytellingHero
             hasExistingPlan={hasExistingPlan}
+            startAtFinale={hasSeenIntro()}
             presets={DEFAULT_PRESETS}
-            onStartPlanning={() => setStage("form")}
-            onContinuePlan={() => setStage("results")}
-            onSelectPreset={startWithPreset}
+            onStartPlanning={() => openStage("form")}
+            onContinuePlan={() => openStage("results")}
+            onSelectPreset={(data) => {
+              markIntroSeen();
+              startWithPreset(data);
+            }}
             onProgressChange={setScrollyProgress}
           />
         )}
@@ -839,7 +863,7 @@ export default function HomePage() {
               input={input}
               onChange={setInput}
               onSubmit={handleSubmitBrief}
-              onBackToHome={() => setStage("landing")}
+              onBackToHome={() => openStage("landing")}
               isBusy={isBusy}
               errorMsg={errorMsg}
             />
@@ -923,13 +947,25 @@ export default function HomePage() {
             <span>Built for PromptWars x Syntax Squad</span>
           </div>
           <div className="flex items-center gap-4">
-            <Link href="/about" className="transition hover:text-[#1E4EEB]">
+            <Link
+              href="/about"
+              onClick={markIntroSeen}
+              className="transition hover:text-[#1E4EEB]"
+            >
               About Us
             </Link>
-            <Link href="/terms" className="transition hover:text-[#1E4EEB]">
+            <Link
+              href="/terms"
+              onClick={markIntroSeen}
+              className="transition hover:text-[#1E4EEB]"
+            >
               Terms &amp; Conditions
             </Link>
-            <Link href="/privacy" className="transition hover:text-[#1E4EEB]">
+            <Link
+              href="/privacy"
+              onClick={markIntroSeen}
+              className="transition hover:text-[#1E4EEB]"
+            >
               Privacy Policy
             </Link>
           </div>

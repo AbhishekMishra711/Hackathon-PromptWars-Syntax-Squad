@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { markIntroSeen } from "@/lib/introState";
 import type { EventInput } from "@/types/planner";
 
 const FRAMES_PER_CHAPTER = 60;
@@ -24,6 +25,7 @@ function frameSrc(globalIndex: number): string {
 
 interface ScrollytellingHeroProps {
   hasExistingPlan: boolean;
+  startAtFinale?: boolean;
   presets: Array<{ label: string; data: EventInput }>;
   onStartPlanning: () => void;
   onContinuePlan: () => void;
@@ -72,6 +74,7 @@ const BEATS = [
 
 export function ScrollytellingHero({
   hasExistingPlan,
+  startAtFinale = false,
   presets,
   onStartPlanning,
   onContinuePlan,
@@ -83,35 +86,42 @@ export function ScrollytellingHero({
   const imagesRef = useRef<Array<HTMLImageElement | null>>(
     Array.from({ length: TOTAL_FRAMES }, () => null)
   );
-  const targetFrameRef = useRef(0);
-  const currentFrameRef = useRef(0);
+  const initialFinaleRef = useRef(startAtFinale);
+  const targetFrameRef = useRef(initialFinaleRef.current ? TOTAL_FRAMES - 1 : 0);
+  const currentFrameRef = useRef(initialFinaleRef.current ? TOTAL_FRAMES - 1 : 0);
   const lastDrawnRef = useRef(-1);
 
-  const [progress, setProgress] = useState(0);
+  const [progress, setProgress] = useState(initialFinaleRef.current ? 1 : 0);
 
-  // Staged preload: frame 0 first, then intro, then early acts, then remaining acts
+  // Staged preload: frame 0 and final frame first, then intro, then early acts, then remaining acts
   useEffect(() => {
     let cancelled = false;
+    const preferFinaleOnInit = initialFinaleRef.current;
 
     const loadFrame = (idx: number) => {
+      if (imagesRef.current[idx]) return;
       const img = new Image();
       img.decoding = "async";
       img.src = frameSrc(idx);
       img.onload = () => {
         if (cancelled) return;
         imagesRef.current[idx] = img;
-        if (idx === 0 && lastDrawnRef.current === -1) {
+        const shouldDrawInitial = preferFinaleOnInit
+          ? idx === TOTAL_FRAMES - 1
+          : idx === 0;
+        if (shouldDrawInitial && lastDrawnRef.current === -1) {
           const canvas = canvasRef.current;
           const ctx = canvas?.getContext("2d");
           if (canvas && ctx) {
             ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            lastDrawnRef.current = 0;
+            lastDrawnRef.current = idx;
           }
         }
       };
     };
 
     loadFrame(0);
+    loadFrame(TOTAL_FRAMES - 1);
     const t1 = window.setTimeout(() => {
       for (let i = 1; i < FRAMES_PER_CHAPTER; i++) {
         loadFrame(i);
@@ -125,7 +135,7 @@ export function ScrollytellingHero({
     }, 180);
 
     const t3 = window.setTimeout(() => {
-      for (let i = FRAMES_PER_CHAPTER * 3; i < TOTAL_FRAMES; i++) {
+      for (let i = FRAMES_PER_CHAPTER * 3; i < TOTAL_FRAMES - 1; i++) {
         loadFrame(i);
       }
     }, 450);
@@ -137,6 +147,27 @@ export function ScrollytellingHero({
       window.clearTimeout(t3);
     };
   }, []);
+
+  useLayoutEffect(() => {
+    const runway = runwayRef.current;
+    if (!runway) return;
+    const scrollParent = runway.closest("main");
+    if (!(scrollParent instanceof HTMLElement)) return;
+
+    if (initialFinaleRef.current) {
+      const targetTop = Math.max(
+        0,
+        runway.offsetHeight - scrollParent.clientHeight
+      );
+      scrollParent.scrollTop = targetTop;
+      targetFrameRef.current = TOTAL_FRAMES - 1;
+      currentFrameRef.current = TOTAL_FRAMES - 1;
+      setProgress(1);
+      onProgressChange?.(1);
+    } else {
+      scrollParent.scrollTop = 0;
+    }
+  }, [onProgressChange]);
 
   // Scroll listener + RAF smooth scrubbing across 0% -> 88% (360 frames), then finale 88% -> 100%
   useEffect(() => {
@@ -162,6 +193,9 @@ export function ScrollytellingHero({
 
       const videoProgress = Math.min(1, nextProgress / 0.88);
       targetFrameRef.current = videoProgress * (TOTAL_FRAMES - 1);
+      if (nextProgress >= 0.85) {
+        markIntroSeen();
+      }
       setProgress(nextProgress);
       onProgressChange?.(nextProgress);
     };
@@ -231,6 +265,28 @@ export function ScrollytellingHero({
   const canvasScale = 1 - finaleRatio * 0.08;
   const canvasLiftY = -finaleRatio * 36;
 
+  const handleSkipIntro = () => {
+    markIntroSeen();
+    const runway = runwayRef.current;
+    if (!runway) return;
+    const scrollParent = runway.closest("main");
+    if (scrollParent instanceof HTMLElement) {
+      const targetTop = Math.max(
+        0,
+        runway.offsetHeight - scrollParent.clientHeight
+      );
+      scrollParent.scrollTo({ top: targetTop, behavior: "smooth" });
+    } else {
+      window.scrollTo({
+        top: Math.max(
+          0,
+          runway.offsetTop + runway.offsetHeight - window.innerHeight
+        ),
+        behavior: "smooth",
+      });
+    }
+  };
+
   return (
     <section
       ref={runwayRef}
@@ -257,12 +313,27 @@ export function ScrollytellingHero({
               filter: "brightness(1.06) contrast(1.05)",
               mixBlendMode: "multiply",
               maskImage:
-                "radial-gradient(ellipse 46% 45% at 50% 50%, #000 58%, transparent 98%)",
+                "radial-gradient(ellipse 52% 48% at 50% 50%, #000 66%, transparent 100%)",
               WebkitMaskImage:
-                "radial-gradient(ellipse 46% 45% at 50% 50%, #000 58%, transparent 98%)",
+                "radial-gradient(ellipse 52% 48% at 50% 50%, #000 66%, transparent 100%)",
             }}
           />
         </div>
+
+        {/* Bottom-right Skip Intro button so users can jump straight to the CTA */}
+        <button
+          type="button"
+          onClick={handleSkipIntro}
+          aria-label="Skip intro animation and go to main section"
+          className={`absolute bottom-6 right-6 z-30 inline-flex items-center gap-1.5 rounded-full border border-slate-200/90 bg-white/90 px-4 py-2 text-xs font-medium text-[#16233B] backdrop-blur-md transition-all duration-300 hover:border-[#1E4EEB] hover:text-[#1E4EEB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/30 ${
+            finaleRatio < 0.55
+              ? "translate-y-0 opacity-100"
+              : "pointer-events-none translate-y-2 opacity-0"
+          }`}
+        >
+          <span>Skip intro</span>
+          <span aria-hidden="true">↓</span>
+        </button>
 
         {/* Mouse scroll cue at 0% */}
         <div

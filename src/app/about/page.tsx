@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MarkIntroSeen } from "@/components/MarkIntroSeen";
 
 export const metadata = {
   title: "About Us",
@@ -7,7 +8,8 @@ export const metadata = {
 
 export default function AboutPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-[#F8FAFC] text-[#0F1E3D]">
+    <div className="flex min-h-screen flex-col bg-[#F8FAFC] text-[#16233B]">
+      <MarkIntroSeen />
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-5 py-4">
           <Link href="/" className="flex items-center gap-3">
@@ -33,15 +35,15 @@ export default function AboutPage() {
             <span className="inline-block rounded-md bg-blue-50 px-2.5 py-1 text-xs font-semibold text-[#1E4EEB]">
               About Eventwise
             </span>
-            <h1 className="mt-2 text-2xl font-bold text-[#0F1E3D]">
+            <h1 className="mt-2 text-2xl font-bold text-[#16233B]">
               Built to catch planning mistakes before event day.
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-slate-600">
-              Eventwise turns an event brief into a verified run-sheet using three
-              focused stages: Mastermind breaks the event into tasks, Workhorse
-              sources local vendor options and drafts your schedule, budget, and
-              checklist, and Devil&apos;s Advocate pairs deterministic Python checks
-              with practical risk review to fix errors before you finalize.
+              Eventwise turns your event details into a checked plan using three
+              focused steps: Event Planner breaks down what you need, Schedule &amp;
+              Budget Builder searches local vendors and builds your timeline,
+              budget, and checklist, and Quality Checker verifies the math in
+              code to catch issues before you finalize.
             </p>
           </div>
 
