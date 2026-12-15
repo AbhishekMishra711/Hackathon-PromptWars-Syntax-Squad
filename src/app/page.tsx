@@ -305,7 +305,26 @@ export default function HomePage() {
     );
   };
 
-  // Step 2A -> 2B: Merge prefetched web results with any user-entered vendors and show review list
+  const handleAddVendorItem = (itemName: string, category: string) => {
+    const newItem: VendorIntakeItem = {
+      id: `custom-${Date.now().toString(36)}`,
+      itemName,
+      category,
+      reason: "Added manually by organizer",
+      hasOwnVendor: false,
+      ownVendorName: "",
+      ownVendorPrice: "",
+    };
+    setVendorIntake((prev) => (prev ? [...prev, newItem] : [newItem]));
+  };
+
+  const handleRemoveVendorItem = (id: string) => {
+    setVendorIntake((prev) =>
+      prev ? prev.filter((item) => item.id !== id) : prev
+    );
+  };
+
+  // Step 2A -> 2B: Merge prefetched web results with custom/user-entered vendors and show review list
   const handleSearchVendors = async () => {
     if (!vendorIntake) return;
     setErrorMsg(null);
@@ -316,25 +335,35 @@ export default function HomePage() {
       let searchedResults: VendorCategoryResult[] = [];
 
       if (searchItems.length > 0) {
+        const prefetchedById = new Map<string, VendorCategoryResult>();
         if (prefetchPromiseRef.current) {
           const prefetched = await prefetchPromiseRef.current;
-          if (prefetched.length > 0) {
-            searchedResults = prefetched;
+          for (const p of prefetched) {
+            prefetchedById.set(p.itemId, p);
           }
         }
-        if (searchedResults.length === 0) {
+
+        const missingItems = searchItems.filter(
+          (item) => !prefetchedById.has(item.id)
+        );
+        if (missingItems.length > 0) {
           const vendorRes = await postJson<{ results: VendorCategoryResult[] }>(
             "/api/vendors/search",
             {
-              items: searchItems,
+              items: missingItems,
               location: input.location,
               guests: input.guests,
               budget: input.budget,
               currency: input.currency,
             }
           );
-          searchedResults = vendorRes.results;
+          for (const r of vendorRes.results) {
+            prefetchedById.set(r.itemId, r);
+          }
         }
+        searchedResults = searchItems
+          .map((item) => prefetchedById.get(item.id))
+          .filter((r): r is VendorCategoryResult => Boolean(r));
       }
 
       const ownItems = vendorIntake.filter((v) => v.hasOwnVendor);
@@ -375,6 +404,39 @@ export default function HomePage() {
       setErrorMsg(msg);
     } finally {
       setIsBusy(false);
+    }
+  };
+
+  const handleAddExtraService = async (params: {
+    itemName: string;
+    category: string;
+    hasOwnVendor: boolean;
+    ownVendorName: string;
+    ownVendorPrice: number | "";
+  }) => {
+    const newItem: VendorIntakeItem = {
+      id: `extra-${Date.now().toString(36)}`,
+      itemName: params.itemName,
+      category: params.category,
+      reason: "Added during vendor review",
+      hasOwnVendor: params.hasOwnVendor,
+      ownVendorName: params.ownVendorName,
+      ownVendorPrice: params.ownVendorPrice,
+    };
+
+    const res = await postJson<{ results: VendorCategoryResult[] }>(
+      "/api/vendors/search",
+      {
+        items: [newItem],
+        location: input.location,
+        guests: input.guests,
+        budget: input.budget,
+        currency: input.currency,
+      }
+    );
+
+    if (res.results.length > 0) {
+      setSearchResults((prev) => [...prev, ...res.results]);
     }
   };
 
@@ -885,6 +947,8 @@ export default function HomePage() {
               currency={input.currency}
               prefetchStatus={prefetchStatus}
               onUpdateItem={handleUpdateVendorItem}
+              onAddItem={handleAddVendorItem}
+              onRemoveItem={handleRemoveVendorItem}
               onConfirm={handleSearchVendors}
               onBackToBrief={() => setStage("form")}
               isBusy={isBusy}
@@ -900,6 +964,7 @@ export default function HomePage() {
               location={input.location}
               currency={input.currency}
               onConfirmAll={(confirmed) => void runPlanBuild(confirmed)}
+              onAddExtraService={handleAddExtraService}
               onBackToIntake={() => setStage("vendors")}
               isBusy={isBusy}
             />

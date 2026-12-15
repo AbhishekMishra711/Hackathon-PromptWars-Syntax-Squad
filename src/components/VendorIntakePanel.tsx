@@ -10,11 +10,23 @@ interface VendorIntakePanelProps {
   currency: CurrencyCode;
   prefetchStatus: "idle" | "loading" | "ready";
   onUpdateItem: (id: string, patch: Partial<VendorIntakeItem>) => void;
+  onAddItem?: (itemName: string, category: string) => void;
+  onRemoveItem?: (id: string) => void;
   onConfirm: () => void;
   onBackToBrief: () => void;
   isBusy: boolean;
   errorMsg: string | null;
 }
+
+const SERVICE_CATEGORIES = [
+  "Food & Beverage",
+  "AV & Tech",
+  "Decor & Stage",
+  "Media & Photo",
+  "Venue & Furniture",
+  "Entertainment",
+  "Logistics & Staff",
+];
 
 const ACCENT_DOTS = [
   "bg-[#1E4EEB]",
@@ -30,12 +42,17 @@ export function VendorIntakePanel({
   currency,
   prefetchStatus,
   onUpdateItem,
+  onAddItem,
+  onRemoveItem,
   onConfirm,
   onBackToBrief,
   isBusy,
   errorMsg,
 }: VendorIntakePanelProps) {
   const [busyStartedAt, setBusyStartedAt] = useState<number | null>(null);
+  const [newServiceName, setNewServiceName] = useState("");
+  const [newServiceCategory, setNewServiceCategory] =
+    useState("Logistics & Staff");
 
   useEffect(() => {
     if (isBusy) {
@@ -115,6 +132,18 @@ export function VendorIntakePanel({
                   />
                   <span>Own vendor</span>
                 </label>
+
+                {onRemoveItem && item.id.startsWith("custom-") && (
+                  <button
+                    type="button"
+                    disabled={isBusy}
+                    onClick={() => onRemoveItem(item.id)}
+                    aria-label={`Remove ${item.itemName}`}
+                    className="rounded px-1.5 py-0.5 text-[11px] text-slate-400 transition hover:bg-red-50 hover:text-red-600"
+                  >
+                    Remove
+                  </button>
+                )}
               </div>
             </div>
 
@@ -147,6 +176,49 @@ export function VendorIntakePanel({
           </div>
         ))}
       </div>
+
+      {onAddItem && (
+        <div className="mt-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/50 p-3">
+          <div className="mb-2 text-[11px] font-medium text-slate-600">
+            + Add a service if AI missed one
+          </div>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_150px_auto]">
+            <input
+              type="text"
+              disabled={isBusy}
+              value={newServiceName}
+              onChange={(e) => setNewServiceName(e.target.value)}
+              placeholder="e.g. Live Band, LED Wall, Security Guard"
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#0F1E3D] focus:border-[#1E4EEB] focus:outline-none"
+            />
+            <select
+              disabled={isBusy}
+              value={newServiceCategory}
+              onChange={(e) => setNewServiceCategory(e.target.value)}
+              className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-[#0F1E3D] focus:border-[#1E4EEB] focus:outline-none"
+            >
+              {SERVICE_CATEGORIES.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              disabled={isBusy || !newServiceName.trim()}
+              onClick={() => {
+                const clean = newServiceName.trim();
+                if (!clean) return;
+                onAddItem(clean, newServiceCategory);
+                setNewServiceName("");
+              }}
+              className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-medium text-[#1E4EEB] transition hover:bg-blue-100 disabled:opacity-40"
+            >
+              + Add
+            </button>
+          </div>
+        </div>
+      )}
 
       {isBusy && busyStartedAt && (
         <div className="mt-4">

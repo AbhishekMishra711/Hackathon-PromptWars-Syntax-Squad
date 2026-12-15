@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { formatMoney, isSafeHttpUrl } from "@/lib/format";
 import type {
   CurrencyCode,
@@ -13,6 +13,13 @@ interface VendorReviewPanelProps {
   location: string;
   currency: CurrencyCode;
   onConfirmAll: (finalVendors: VendorCategoryResult[]) => void;
+  onAddExtraService?: (params: {
+    itemName: string;
+    category: string;
+    hasOwnVendor: boolean;
+    ownVendorName: string;
+    ownVendorPrice: number | "";
+  }) => Promise<void>;
   onBackToIntake: () => void;
   isBusy: boolean;
 }
@@ -54,6 +61,7 @@ export function VendorReviewPanel({
   location,
   currency,
   onConfirmAll,
+  onAddExtraService,
   onBackToIntake,
   isBusy,
 }: VendorReviewPanelProps) {
@@ -84,6 +92,40 @@ export function VendorReviewPanel({
   const [customDrafts, setCustomDrafts] = useState<
     Record<string, { name: string; price: string }>
   >({});
+
+  const [showAddExtra, setShowAddExtra] = useState(false);
+  const [extraName, setExtraName] = useState("");
+  const [extraCategory, setExtraCategory] = useState("Logistics & Staff");
+  const [extraMode, setExtraMode] = useState<"search" | "own">("search");
+  const [extraVendorName, setExtraVendorName] = useState("");
+  const [extraVendorPrice, setExtraVendorPrice] = useState("");
+  const [addingExtra, setAddingExtra] = useState(false);
+
+  // Sync any newly added service results without resetting prior user picks
+  useEffect(() => {
+    setConfirmedMap((prev) => {
+      const next = { ...prev };
+      let changed = false;
+      for (const r of results) {
+        if (r.mode === "user-vendor" && !next[r.itemId]) {
+          next[r.itemId] = r;
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+    setEstimateOverrides((prev) => {
+      const next = { ...prev };
+      let changed = false;
+      for (const r of results) {
+        if (r.estimatedAverage !== undefined && next[r.itemId] === undefined) {
+          next[r.itemId] = r.estimatedAverage;
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [results]);
 
   const allConfirmed = results.every((r) => Boolean(confirmedMap[r.itemId]));
 
@@ -423,6 +465,147 @@ export function VendorReviewPanel({
           );
         })}
       </div>
+
+      {onAddExtraService && (
+        <div className="mt-4 rounded-xl border border-dashed border-slate-300 bg-slate-50/60 p-3.5">
+          {!showAddExtra ? (
+            <button
+              type="button"
+              disabled={isBusy || addingExtra}
+              onClick={() => setShowAddExtra(true)}
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg py-1 text-xs font-medium text-[#1E4EEB] transition hover:bg-blue-50/70"
+            >
+              <span>+ Add another service or vendor (keeps existing search results)</span>
+            </button>
+          ) : (
+            <div className="space-y-3 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="font-semibold text-[#0F1E3D]">
+                  Add Missing Service
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowAddExtra(false)}
+                  className="text-[11px] text-slate-500 hover:text-slate-700"
+                >
+                  Cancel
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_160px]">
+                <input
+                  type="text"
+                  value={extraName}
+                  onChange={(e) => setExtraName(e.target.value)}
+                  placeholder="Service name (e.g. Drone Video, Live Band, Stage Lighting)"
+                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#0F1E3D] focus:border-[#1E4EEB] focus:outline-none"
+                />
+                <select
+                  value={extraCategory}
+                  onChange={(e) => setExtraCategory(e.target.value)}
+                  className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-[#0F1E3D] focus:border-[#1E4EEB] focus:outline-none"
+                >
+                  {[
+                    "Food & Beverage",
+                    "AV & Tech",
+                    "Decor & Stage",
+                    "Media & Photo",
+                    "Venue & Furniture",
+                    "Entertainment",
+                    "Logistics & Staff",
+                  ].map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 text-slate-700">
+                  <input
+                    type="radio"
+                    name="extra-service-mode"
+                    checked={extraMode === "search"}
+                    onChange={() => setExtraMode("search")}
+                    className="accent-[#1E4EEB]"
+                  />
+                  <span>Search near {location}</span>
+                </label>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 text-emerald-700">
+                  <input
+                    type="radio"
+                    name="extra-service-mode"
+                    checked={extraMode === "own"}
+                    onChange={() => setExtraMode("own")}
+                    className="accent-emerald-600"
+                  />
+                  <span>Enter my own vendor</span>
+                </label>
+              </div>
+
+              {extraMode === "own" && (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_150px]">
+                  <input
+                    type="text"
+                    value={extraVendorName}
+                    onChange={(e) => setExtraVendorName(e.target.value)}
+                    placeholder="Vendor name"
+                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-[#0F1E3D] focus:border-[#1E4EEB] focus:outline-none"
+                  />
+                  <input
+                    type="number"
+                    min={0}
+                    value={extraVendorPrice}
+                    onChange={(e) => setExtraVendorPrice(e.target.value)}
+                    placeholder={`Price (${currency})`}
+                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-[#0F1E3D] focus:border-[#1E4EEB] focus:outline-none"
+                  />
+                </div>
+              )}
+
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  disabled={
+                    isBusy ||
+                    addingExtra ||
+                    !extraName.trim() ||
+                    (extraMode === "own" && !extraVendorName.trim())
+                  }
+                  onClick={async () => {
+                    if (!extraName.trim()) return;
+                    setAddingExtra(true);
+                    try {
+                      await onAddExtraService({
+                        itemName: extraName.trim(),
+                        category: extraCategory,
+                        hasOwnVendor: extraMode === "own",
+                        ownVendorName: extraVendorName.trim(),
+                        ownVendorPrice:
+                          extraVendorPrice === "" ? "" : Number(extraVendorPrice),
+                      });
+                      setExtraName("");
+                      setExtraVendorName("");
+                      setExtraVendorPrice("");
+                      setShowAddExtra(false);
+                    } finally {
+                      setAddingExtra(false);
+                    }
+                  }}
+                  className="rounded-lg bg-[#1E4EEB] px-3.5 py-1.5 text-xs font-medium text-white transition hover:bg-[#173DC2] disabled:opacity-50"
+                >
+                  {addingExtra
+                    ? "Searching..."
+                    : extraMode === "search"
+                      ? "Search & Add Service"
+                      : "Add Vendor"}
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
         <button

@@ -20,6 +20,18 @@ import type {
 
 const MEAL_OPTIONS = ["Breakfast", "Snacks", "Lunch", "Dinner", "Beverages"];
 
+const POPULAR_EVENT_TYPES = [
+  "College Tech Fest",
+  "Hands-On Workshop",
+  "Birthday Dinner",
+  "Corporate Conference",
+  "Wedding Reception",
+  "Hackathon",
+  "Community Meetup",
+  "Product Launch",
+  "Cultural Night",
+];
+
 export const DEFAULT_PRESETS: Array<{ label: string; data: EventInput }> = [
   {
     label: "College Fest",
@@ -144,7 +156,17 @@ export function EventBriefForm({
   const [busyStartedAt, setBusyStartedAt] = useState<number | null>(null);
   const [locating, setLocating] = useState(false);
   const [locationHint, setLocationHint] = useState<string | null>(null);
+  const [customEventMode, setCustomEventMode] = useState(
+    () =>
+      Boolean(input.eventType.trim()) &&
+      !POPULAR_EVENT_TYPES.includes(input.eventType)
+  );
   const todayIso = getTodayIsoLocal();
+
+  const isOtherSelected =
+    customEventMode ||
+    (input.eventType.trim() !== "" &&
+      !POPULAR_EVENT_TYPES.includes(input.eventType));
 
   useEffect(() => {
     if (isBusy) {
@@ -249,6 +271,7 @@ export function EventBriefForm({
               disabled={isBusy}
               onClick={() => {
                 setFieldErrors({});
+                setCustomEventMode(false);
                 onChange(preset.data);
               }}
               className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:border-[#1E4EEB] hover:bg-blue-50 hover:text-[#1E4EEB] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/30 disabled:opacity-50"
@@ -267,22 +290,50 @@ export function EventBriefForm({
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label
-              htmlFor="event-type"
+              htmlFor="event-type-select"
               className="mb-1 block text-xs font-medium text-slate-700"
             >
               Event Type
             </label>
-            <input
-              id="event-type"
-              type="text"
-              value={input.eventType}
+            <select
+              id="event-type-select"
+              value={isOtherSelected ? "__other__" : input.eventType}
               onChange={(e) => {
+                const val = e.target.value;
                 setFieldErrors((p) => ({ ...p, eventType: undefined }));
-                onChange({ ...input, eventType: e.target.value });
+                if (val === "__other__") {
+                  setCustomEventMode(true);
+                  if (POPULAR_EVENT_TYPES.includes(input.eventType)) {
+                    onChange({ ...input, eventType: "" });
+                  }
+                } else {
+                  setCustomEventMode(false);
+                  onChange({ ...input, eventType: val });
+                }
               }}
-              placeholder="e.g. Tech Workshop, Fest, Dinner"
               className={inputCls}
-            />
+            >
+              {POPULAR_EVENT_TYPES.map((ev) => (
+                <option key={ev} value={ev}>
+                  {ev}
+                </option>
+              ))}
+              <option value="__other__">Other (specify)</option>
+            </select>
+
+            {isOtherSelected && (
+              <input
+                id="event-type"
+                type="text"
+                value={input.eventType}
+                onChange={(e) => {
+                  setFieldErrors((p) => ({ ...p, eventType: undefined }));
+                  onChange({ ...input, eventType: e.target.value });
+                }}
+                placeholder="Specify your event type (e.g. Farewell Party, Charity Gala)"
+                className={`${inputCls} mt-2`}
+              />
+            )}
             {fieldErrors.eventType && (
               <p className="mt-1 text-xs text-red-600">{fieldErrors.eventType}</p>
             )}
