@@ -199,8 +199,8 @@ export function ScrollytellingHero({
         <div className="relative flex h-full w-full items-center justify-center">
           <canvas
             ref={canvasRef}
-            width={960}
-            height={540}
+            width={1600}
+            height={900}
             aria-label="Eventwise animation"
             className="h-[78vh] w-[92vw] max-w-5xl object-contain"
             style={{
