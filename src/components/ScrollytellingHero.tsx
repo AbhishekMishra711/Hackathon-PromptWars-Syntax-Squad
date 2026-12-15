@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { EventInput } from "@/types/planner";
 
 const FRAMES_PER_CHAPTER = 60;
 const CHAPTER_FOLDERS = ["intro", "chapter2", "chapter3"] as const;
@@ -16,36 +17,40 @@ function frameSrc(globalIndex: number): string {
 
 interface ScrollytellingHeroProps {
   hasExistingPlan: boolean;
+  presets: Array<{ label: string; data: EventInput }>;
   onStartPlanning: () => void;
   onContinuePlan: () => void;
+  onSelectPreset: (data: EventInput) => void;
   onProgressChange?: (progress: number) => void;
 }
 
 const BEATS = [
   {
     id: "intro",
-    min: 0.1,
-    max: 0.34,
+    min: 0.09,
+    max: 0.3,
     label: "One brief. Zero chaos.",
   },
   {
     id: "vendors",
-    min: 0.35,
-    max: 0.67,
+    min: 0.31,
+    max: 0.58,
     label: "Real vendors & smart budgets.",
   },
   {
     id: "verify",
-    min: 0.68,
-    max: 1.01,
+    min: 0.59,
+    max: 0.81,
     label: "Verified & synced for Event Day.",
   },
 ];
 
 export function ScrollytellingHero({
   hasExistingPlan,
+  presets,
   onStartPlanning,
   onContinuePlan,
+  onSelectPreset,
   onProgressChange,
 }: ScrollytellingHeroProps) {
   const runwayRef = useRef<HTMLDivElement | null>(null);
@@ -101,7 +106,7 @@ export function ScrollytellingHero({
     };
   }, []);
 
-  // Scroll listener + RAF smooth scrubbing across all 180 frames
+  // Scroll listener + RAF smooth scrubbing across 0% -> 84% (frames), then smooth finale reveal 84% -> 100%
   useEffect(() => {
     const runway = runwayRef.current;
     if (!runway) return;
@@ -123,7 +128,9 @@ export function ScrollytellingHero({
         Math.max(0, scrolledPastTop / scrollable)
       );
 
-      targetFrameRef.current = nextProgress * (TOTAL_FRAMES - 1);
+      // Map 0..0.84 of scroll across all 180 video frames so the 3D calendar finishes just before finale
+      const videoProgress = Math.min(1, nextProgress / 0.84);
+      targetFrameRef.current = videoProgress * (TOTAL_FRAMES - 1);
       setProgress(nextProgress);
       onProgressChange?.(nextProgress);
     };
@@ -185,18 +192,30 @@ export function ScrollytellingHero({
   const activeBeat = BEATS.find(
     (b) => progress >= b.min && progress <= b.max
   );
-  const isOpening = progress < 0.09;
+  const isOpening = progress < 0.08;
+
+  // Finale smoothly emerges inside the same stage between 0.82 -> 0.96
+  const finaleRatio = Math.min(1, Math.max(0, (progress - 0.82) / 0.14));
+  const canvasOpacity = 1 - finaleRatio * 0.86;
+  const canvasScale = 1 - finaleRatio * 0.08;
+  const canvasLiftY = -finaleRatio * 36;
 
   return (
     <section
       ref={runwayRef}
-      aria-label="Eventwise scrollytelling introduction"
-      className="relative h-[360vh] w-full bg-white"
+      aria-label="Eventwise interactive scrollytelling"
+      className="relative h-[400vh] w-full bg-white"
     >
       {/* Pure white edge-to-edge sticky canvas — zero top chrome during opening */}
       <div className="sticky top-0 flex h-screen w-full flex-col items-center justify-center overflow-hidden bg-white">
-        {/* Seamless canvas with elliptical alpha fade inside the frame (<50% radius) */}
-        <div className="relative flex h-full w-full items-center justify-center">
+        {/* Seamless 2K canvas that softly recedes into background as final CTA emerges */}
+        <div
+          style={{
+            opacity: canvasOpacity,
+            transform: `translate3d(0, ${canvasLiftY}px, 0) scale(${canvasScale})`,
+          }}
+          className="relative flex h-full w-full items-center justify-center transition-transform duration-75 will-change-transform"
+        >
           <canvas
             ref={canvasRef}
             width={1600}
@@ -228,36 +247,76 @@ export function ScrollytellingHero({
           <span className="text-xs font-medium text-slate-400">Scroll</span>
         </div>
 
-        {/* Clean single-line beat title (zero cards, zero paragraphs) */}
-        {activeBeat && (
+        {/* Clean single-line beat title during mid-scroll */}
+        {activeBeat && finaleRatio < 0.15 && (
           <div
             key={activeBeat.id}
-            className="animate-fade-slide pointer-events-none absolute inset-x-0 bottom-10 z-20 flex flex-col items-center gap-3 px-6 text-center"
+            className="animate-fade-slide pointer-events-none absolute inset-x-0 bottom-10 z-20 flex flex-col items-center px-6 text-center"
           >
             <p className="text-lg font-medium text-[#16233B] sm:text-xl">
               {activeBeat.label}
             </p>
-
-            {activeBeat.id === "verify" && (
-              <div className="pointer-events-auto flex items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={hasExistingPlan ? onContinuePlan : onStartPlanning}
-                  className="rounded-full bg-[#1E4EEB] px-5 py-2 text-xs font-semibold text-white transition hover:bg-[#173DC2]"
-                >
-                  {hasExistingPlan ? "Continue your plan →" : "Start Planning →"}
-                </button>
-              </div>
-            )}
           </div>
         )}
 
-        {/* Thin bottom scroll indicator */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 h-0.5 bg-slate-100">
-          <div
-            style={{ width: `${Math.round(progress * 100)}%` }}
-            className="h-full bg-[#1E4EEB] transition-[width] duration-75"
-          />
+        {/* Unified Scroll Finale: fades in cleanly on the exact same canvas */}
+        <div
+          style={{
+            opacity: finaleRatio,
+            transform: `translate3d(0, ${(1 - finaleRatio) * 28}px, 0)`,
+          }}
+          className={`absolute inset-x-0 z-20 mx-auto flex max-w-2xl flex-col items-center px-6 text-center ${
+            finaleRatio > 0.25 ? "pointer-events-auto" : "pointer-events-none"
+          }`}
+        >
+          <h1 className="text-3xl font-semibold text-[#16233B] sm:text-5xl">
+            Plan, check and finalize your event.
+          </h1>
+          <p className="mt-4 max-w-md text-sm leading-relaxed text-slate-500">
+            One brief, real local vendors, code-verified math, and instant Word,
+            PDF &amp; Calendar exports.
+          </p>
+
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            {hasExistingPlan ? (
+              <>
+                <button
+                  type="button"
+                  onClick={onContinuePlan}
+                  className="rounded-xl bg-[#1E4EEB] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#173DC2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/40"
+                >
+                  Continue your plan
+                </button>
+                <button
+                  type="button"
+                  onClick={onStartPlanning}
+                  className="rounded-xl border border-slate-200 bg-white/80 px-5 py-3 text-sm font-semibold text-[#16233B] backdrop-blur-md transition hover:border-[#1E4EEB] hover:bg-blue-50 hover:text-[#1E4EEB]"
+                >
+                  Start a new event
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={onStartPlanning}
+                  className="rounded-xl bg-[#1E4EEB] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#173DC2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/40"
+                >
+                  Start Planning
+                </button>
+                {presets.map((preset) => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    onClick={() => onSelectPreset(preset.data)}
+                    className="rounded-xl border border-slate-200 bg-white/80 px-4 py-3 text-xs font-medium text-slate-700 backdrop-blur-md transition hover:border-[#1E4EEB] hover:bg-blue-50 hover:text-[#1E4EEB]"
+                  >
+                    Try {preset.label}
+                  </button>
+                ))}
+              </>
+            )}
+          </div>
         </div>
       </div>
     </section>

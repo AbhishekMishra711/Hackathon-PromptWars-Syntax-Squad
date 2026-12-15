@@ -74,7 +74,7 @@ export default function HomePage() {
   const [savedAtLabel, setSavedAtLabel] = useState<string | null>(null);
   const [scrollyProgress, setScrollyProgress] = useState(0);
 
-  const isInCinematicLanding = stage === "landing" && scrollyProgress < 0.96;
+  const isInCinematicLanding = stage === "landing" && scrollyProgress < 0.86;
 
   const hasExistingPlan = plans.length > 0;
 
@@ -744,16 +744,16 @@ export default function HomePage() {
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[#F8FAFC] text-[#0F1E3D]">
-      {/* Roomy Header: hidden during full-screen adventure, slides in cleanly after */}
+      {/* Roomy Frosted-Glass Header: blurs content behind it; slides in at finale */}
       <header
         className={
           stage === "landing"
-            ? `fixed inset-x-0 top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-md transition-all duration-300 ${
+            ? `fixed inset-x-0 top-0 z-40 border-b border-slate-200/60 bg-white/55 backdrop-blur-xl transition-all duration-500 ${
                 isInCinematicLanding
                   ? "pointer-events-none -translate-y-full opacity-0"
                   : "translate-y-0 opacity-100"
               }`
-            : "shrink-0 border-b border-slate-200 bg-white"
+            : "shrink-0 border-b border-slate-200/70 bg-white/75 backdrop-blur-xl"
         }
       >
         <div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto] items-center gap-4 px-5 py-3.5 sm:px-6 sm:py-4 md:grid-cols-[1fr_auto_1fr]">
@@ -823,70 +823,14 @@ export default function HomePage() {
         }
       >
         {stage === "landing" && (
-          <div className="flex flex-col">
-            <ScrollytellingHero
-              hasExistingPlan={hasExistingPlan}
-              onStartPlanning={() => setStage("form")}
-              onContinuePlan={() => setStage("results")}
-              onProgressChange={setScrollyProgress}
-            />
-
-            <div className="mx-auto flex w-full max-w-5xl flex-col gap-10 px-5 pt-28 pb-14">
-              {/* Clean Centered Launcher with generous whitespace (no slideshow clutter) */}
-              <section
-                id="planner-launch"
-                className="flex flex-col items-center rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center sm:px-12 sm:py-16"
-              >
-                <h1 className="max-w-xl text-3xl font-semibold text-[#16233B] sm:text-4xl">
-                  Plan, check and finalize your event.
-                </h1>
-                <p className="mt-3 max-w-md text-sm leading-relaxed text-slate-500">
-                  One brief, real local vendors, code-verified math, and instant Word, PDF &amp; Calendar exports.
-                </p>
-
-                <div className="mt-7 flex flex-wrap items-center justify-center gap-2.5">
-                  {hasExistingPlan ? (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => setStage("results")}
-                        className="rounded-xl bg-[#1E4EEB] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-[#173DC2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/40"
-                      >
-                        Continue your plan
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setStage("form")}
-                        className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm font-semibold text-[#0F1E3D] transition hover:border-[#1E4EEB] hover:bg-blue-50 hover:text-[#1E4EEB]"
-                      >
-                        Start a new event
-                      </button>
-                    </>
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => setStage("form")}
-                        className="rounded-xl bg-[#1E4EEB] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-[#173DC2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/40"
-                      >
-                        Start Planning
-                      </button>
-                      {DEFAULT_PRESETS.map((preset) => (
-                        <button
-                          key={preset.label}
-                          type="button"
-                          onClick={() => startWithPreset(preset.data)}
-                          className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-medium text-slate-700 transition hover:border-[#1E4EEB] hover:bg-blue-50 hover:text-[#1E4EEB]"
-                        >
-                          Try {preset.label}
-                        </button>
-                      ))}
-                    </>
-                  )}
-                </div>
-              </section>
-            </div>
-          </div>
+          <ScrollytellingHero
+            hasExistingPlan={hasExistingPlan}
+            presets={DEFAULT_PRESETS}
+            onStartPlanning={() => setStage("form")}
+            onContinuePlan={() => setStage("results")}
+            onSelectPreset={startWithPreset}
+            onProgressChange={setScrollyProgress}
+          />
         )}
 
         {stage === "form" && (
@@ -960,29 +904,37 @@ export default function HomePage() {
         )}
       </main>
 
-      {/* Footer (hidden during full-screen adventure; visible once scrolled down or inside workspace) */}
-      {!isInCinematicLanding && (
-        <footer className="shrink-0 border-t border-slate-200 bg-white">
-          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-2.5 text-xs text-slate-500">
-            <div className="flex items-center gap-3">
-              <span className="font-semibold text-[#0F1E3D]">Eventwise</span>
-              <span>·</span>
-              <span>Built for PromptWars x Syntax Squad</span>
-            </div>
-            <div className="flex items-center gap-4">
-              <Link href="/about" className="transition hover:text-[#1E4EEB]">
-                About Us
-              </Link>
-              <Link href="/terms" className="transition hover:text-[#1E4EEB]">
-                Terms &amp; Conditions
-              </Link>
-              <Link href="/privacy" className="transition hover:text-[#1E4EEB]">
-                Privacy Policy
-              </Link>
-            </div>
+      {/* Frosted-Glass Footer: slides in at finale on landing or stays at bottom in workspace */}
+      <footer
+        className={
+          stage === "landing"
+            ? `fixed inset-x-0 bottom-0 z-30 border-t border-slate-200/60 bg-white/55 backdrop-blur-xl transition-all duration-500 ${
+                isInCinematicLanding
+                  ? "pointer-events-none translate-y-full opacity-0"
+                  : "translate-y-0 opacity-100"
+              }`
+            : "shrink-0 border-t border-slate-200/70 bg-white/75 backdrop-blur-xl"
+        }
+      >
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-2.5 text-xs text-slate-500">
+          <div className="flex items-center gap-3">
+            <span className="font-semibold text-[#0F1E3D]">Eventwise</span>
+            <span>·</span>
+            <span>Built for PromptWars x Syntax Squad</span>
           </div>
-        </footer>
-      )}
+          <div className="flex items-center gap-4">
+            <Link href="/about" className="transition hover:text-[#1E4EEB]">
+              About Us
+            </Link>
+            <Link href="/terms" className="transition hover:text-[#1E4EEB]">
+              Terms &amp; Conditions
+            </Link>
+            <Link href="/privacy" className="transition hover:text-[#1E4EEB]">
+              Privacy Policy
+            </Link>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }
