@@ -1,17 +1,17 @@
 import type { Metadata, Viewport } from "next";
-import { Nunito, Plus_Jakarta_Sans } from "next/font/google";
+import { DM_Sans, Outfit } from "next/font/google";
 import "./globals.css";
 
-const nunito = Nunito({
+const dmSans = DM_Sans({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-sans-app",
 });
 
-const plusJakarta = Plus_Jakarta_Sans({
+const outfit = Outfit({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-num-app",
+  weight: ["500", "600", "700"],
+  variable: "--font-display-app",
 });
 
 export const viewport: Viewport = {
@@ -50,8 +50,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${nunito.variable} ${plusJakarta.variable}`}>
-      <body className="min-h-screen bg-[#F8FAFC] font-sans text-[#0F1E3D] antialiased">
+    <html lang="en" className={`${dmSans.variable} ${outfit.variable}`}>
+      <body className="min-h-screen bg-[#F8FAFC] font-sans text-[#16233B] antialiased">
         {children}
       </body>
     </html>

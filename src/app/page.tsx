@@ -511,7 +511,7 @@ export default function HomePage() {
               alt="Eventwise logo"
               className="h-11 w-11 rounded-xl"
             />
-            <span className="text-xl font-bold tracking-tight text-[#0F1E3D] sm:text-2xl">
+            <span className="text-xl font-semibold text-[#16233B] sm:text-2xl">
               Eventwise
             </span>
           </button>
@@ -564,14 +564,14 @@ export default function HomePage() {
                 <span className="inline-block rounded-lg bg-blue-50 px-3 py-1 text-xs font-semibold text-[#1E4EEB]">
                   Event Planning Workspace
                 </span>
-                <h1 className="text-3xl font-bold tracking-tight text-[#0F1E3D] sm:text-4xl">
+                <h1 className="text-3xl font-semibold text-[#16233B] sm:text-4xl">
                   Plan, check and finalize your event.
                 </h1>
                 <p className="max-w-lg text-sm leading-relaxed text-slate-600">
                   Enter your brief once. Eventwise splits the work across three
                   focused reviewers, sources real local vendors for you to
                   confirm, verifies budget totals and timings in code, and
-                  exports a clean Word or PDF run-sheet.
+                  exports a clean Word, PDF, or Calendar run-sheet.
                 </p>
 
                 <div className="flex flex-wrap items-center gap-2.5 pt-1">
@@ -676,7 +676,7 @@ export default function HomePage() {
                     Catch flaws &amp; trim waste
                   </div>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    Python checks math; export Word or PDF.
+                    Python checks math; export Word, PDF or .ics.
                   </p>
                 </div>
               </div>

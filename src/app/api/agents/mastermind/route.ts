@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { runMastermindAgent } from "@/lib/agents";
+import { validateEventInput } from "@/lib/validation";
 import type { EventInput } from "@/types/planner";
 
 export const maxDuration = 60;
@@ -8,22 +9,13 @@ export async function POST(request: Request) {
   try {
     const body = (await request.json()) as { input?: EventInput };
     const input = body?.input;
+    const validation = validateEventInput(input, { allowTimezoneGraceDay: true });
 
-    if (
-      !input ||
-      !input.eventType?.trim() ||
-      !input.date?.trim() ||
-      !input.location?.trim() ||
-      !Number.isFinite(input.budget) ||
-      input.budget <= 0 ||
-      input.budget > 1_000_000_000 ||
-      !Number.isFinite(input.guests) ||
-      input.guests <= 0 ||
-      input.guests > 1_000_000
-    ) {
+    if (!validation.valid || !input) {
       return NextResponse.json(
         {
           error:
+            validation.errorSummary ||
             "Please provide valid eventType, date, location, budget, and guests.",
         },
         { status: 400 }

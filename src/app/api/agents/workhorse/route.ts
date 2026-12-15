@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { runWorkhorseAgent } from "@/lib/agents";
+import { validateEventInput } from "@/lib/validation";
 import type {
   DevilsAdvocateOutput,
   EventInput,
@@ -26,6 +27,16 @@ export async function POST(request: Request) {
     if (!body?.input || !body?.mastermind) {
       return NextResponse.json(
         { error: "Missing input or mastermind payload." },
+        { status: 400 }
+      );
+    }
+
+    const validation = validateEventInput(body.input, {
+      allowTimezoneGraceDay: true,
+    });
+    if (!validation.valid) {
+      return NextResponse.json(
+        { error: validation.errorSummary || "Invalid event parameters." },
         { status: 400 }
       );
     }

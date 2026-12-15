@@ -2,6 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { ThinkingCard } from "@/components/ThinkingCard";
+import {
+  getFutureIsoDate,
+  getTodayIsoLocal,
+  validateEventInput,
+} from "@/lib/validation";
 import type {
   AvLevel,
   CurrencyCode,
@@ -20,7 +25,7 @@ export const DEFAULT_PRESETS: Array<{ label: string; data: EventInput }> = [
     label: "College Fest",
     data: {
       eventType: "College Tech Fest",
-      date: "2027-01-24",
+      date: getFutureIsoDate(21),
       location: "Pune, Shivajinagar",
       budget: 80000,
       guests: 250,
@@ -48,7 +53,7 @@ export const DEFAULT_PRESETS: Array<{ label: string; data: EventInput }> = [
     label: "Workshop",
     data: {
       eventType: "Hands-On Workshop",
-      date: "2026-12-20",
+      date: getFutureIsoDate(10),
       location: "Bengaluru, Indiranagar",
       budget: 25000,
       guests: 60,
@@ -76,7 +81,7 @@ export const DEFAULT_PRESETS: Array<{ label: string; data: EventInput }> = [
     label: "Birthday",
     data: {
       eventType: "Birthday Dinner",
-      date: "2026-12-28",
+      date: getFutureIsoDate(14),
       location: "Mumbai, Bandra West",
       budget: 45000,
       guests: 45,
@@ -112,7 +117,10 @@ interface EventBriefFormProps {
 }
 
 type FieldErrors = Partial<
-  Record<"eventType" | "date" | "location" | "budget" | "guests", string>
+  Record<
+    "eventType" | "date" | "location" | "budget" | "guests" | "feasibility",
+    string
+  >
 >;
 
 function calcDurationHours(start: string, end: string): number {
@@ -134,6 +142,9 @@ export function EventBriefForm({
   const [showAdditional, setShowAdditional] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [busyStartedAt, setBusyStartedAt] = useState<number | null>(null);
+  const [locating, setLocating] = useState(false);
+  const [locationHint, setLocationHint] = useState<string | null>(null);
+  const todayIso = getTodayIsoLocal();
 
   useEffect(() => {
     if (isBusy) {
@@ -157,37 +168,60 @@ export function EventBriefForm({
     onChange(next);
   };
 
+  const handleDetectLocation = () => {
+    setLocationHint(null);
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setLocationHint("Browser location is unavailable here. Please type your city.");
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const res = await fetch("/api/location/reverse", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              lat: pos.coords.latitude,
+              lon: pos.coords.longitude,
+            }),
+          });
+          const data = (await res.json()) as {
+            location?: string;
+            error?: string;
+          };
+          if (!res.ok || !data.location) {
+            setLocationHint(
+              data.error || "Could not detect city name. Please type it manually."
+            );
+          } else {
+            setFieldErrors((p) => ({ ...p, location: undefined }));
+            onChange({ ...input, location: data.location });
+            setLocationHint(`Detected: ${data.location}`);
+          }
+        } catch {
+          setLocationHint("Location lookup failed. Please type your city.");
+        } finally {
+          setLocating(false);
+        }
+      },
+      (err) => {
+        setLocating(false);
+        if (err.code === err.PERMISSION_DENIED) {
+          setLocationHint("Location permission denied. You can type your city manually.");
+        } else {
+          setLocationHint("Could not read GPS location. Please type your city.");
+        }
+      },
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 120000 }
+    );
+  };
+
   const handleValidateAndSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    const errs: FieldErrors = {};
-
-    if (!input.eventType.trim()) {
-      errs.eventType = "Enter the type of event.";
-    }
-    if (!input.date) {
-      errs.date = "Select an event date.";
-    } else {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const chosen = new Date(input.date);
-      if (Number.isNaN(chosen.getTime())) {
-        errs.date = "Enter a valid date.";
-      } else if (chosen < today) {
-        errs.date = "Choose today or a future date.";
-      }
-    }
-    if (!input.location.trim()) {
-      errs.location = "Enter a city and venue or area.";
-    }
-    if (!input.budget || input.budget <= 0) {
-      errs.budget = "Budget must be greater than zero.";
-    }
-    if (!input.guests || input.guests < 1) {
-      errs.guests = "Guest count must be at least 1.";
-    }
-
-    setFieldErrors(errs);
-    if (Object.keys(errs).length > 0) return;
+    const validation = validateEventInput(input, { todayIso });
+    setFieldErrors(validation.fieldErrors);
+    if (!validation.valid) return;
 
     onSubmit();
   };
@@ -264,6 +298,7 @@ export function EventBriefForm({
             <input
               id="event-date"
               type="date"
+              min={todayIso}
               value={input.date}
               onChange={(e) => {
                 setFieldErrors((p) => ({ ...p, date: undefined }));
@@ -278,23 +313,48 @@ export function EventBriefForm({
         </div>
 
         <div>
-          <label
-            htmlFor="event-location"
-            className="mb-1 block text-xs font-medium text-slate-700"
-          >
-            Event Location (City and Venue or Area)
-          </label>
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <label
+              htmlFor="event-location"
+              className="block text-xs font-medium text-slate-700"
+            >
+              Event Location (City and Venue or Area)
+            </label>
+            <button
+              type="button"
+              disabled={isBusy || locating}
+              onClick={handleDetectLocation}
+              className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50/70 px-2 py-0.5 text-[11px] font-medium text-[#1E4EEB] transition hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#1E4EEB]/30 disabled:opacity-50"
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                className="h-3 w-3"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <path d="M12 21s-6-5.33-6-10a6 6 0 1 1 12 0c0 4.67-6 10-6 10Z" />
+                <circle cx="12" cy="11" r="2.5" />
+              </svg>
+              <span>{locating ? "Detecting..." : "Detect location"}</span>
+            </button>
+          </div>
           <input
             id="event-location"
             type="text"
             value={input.location}
             onChange={(e) => {
+              setLocationHint(null);
               setFieldErrors((p) => ({ ...p, location: undefined }));
               onChange({ ...input, location: e.target.value });
             }}
             placeholder="e.g. Pune, FC Road or Bengaluru, Indiranagar"
             className={inputCls}
           />
+          {locationHint && (
+            <p className="mt-1 text-[11px] text-slate-500">{locationHint}</p>
+          )}
           {fieldErrors.location && (
             <p className="mt-1 text-xs text-red-600">{fieldErrors.location}</p>
           )}
@@ -313,7 +373,11 @@ export function EventBriefForm({
               type="number"
               value={input.budget || ""}
               onChange={(e) => {
-                setFieldErrors((p) => ({ ...p, budget: undefined }));
+                setFieldErrors((p) => ({
+                  ...p,
+                  budget: undefined,
+                  feasibility: undefined,
+                }));
                 onChange({
                   ...input,
                   budget: Math.max(0, Number(e.target.value)),
@@ -336,12 +400,17 @@ export function EventBriefForm({
             <select
               id="event-currency"
               value={input.currency}
-              onChange={(e) =>
+              onChange={(e) => {
+                setFieldErrors((p) => ({
+                  ...p,
+                  feasibility: undefined,
+                  budget: undefined,
+                }));
                 onChange({
                   ...input,
                   currency: e.target.value as CurrencyCode,
-                })
-              }
+                });
+              }}
               className={`${inputCls} font-mono`}
             >
               <option value="INR">INR</option>
@@ -361,7 +430,11 @@ export function EventBriefForm({
               type="number"
               value={input.guests || ""}
               onChange={(e) => {
-                setFieldErrors((p) => ({ ...p, guests: undefined }));
+                setFieldErrors((p) => ({
+                  ...p,
+                  guests: undefined,
+                  feasibility: undefined,
+                }));
                 onChange({
                   ...input,
                   guests: Math.max(0, Number(e.target.value)),
@@ -721,6 +794,18 @@ export function EventBriefForm({
             </div>
           )}
         </div>
+
+        {fieldErrors.feasibility && (
+          <div
+            role="alert"
+            className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-950"
+          >
+            <div className="font-semibold text-amber-900">
+              Budget cannot cover this event
+            </div>
+            <p className="mt-0.5">{fieldErrors.feasibility}</p>
+          </div>
+        )}
 
         {errorMsg && (
           <div

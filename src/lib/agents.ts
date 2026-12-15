@@ -124,7 +124,10 @@ export async function runWorkhorseAgent(
 
   const systemPrompt = `You are Workhorse, the execution specialist. Complete Mastermind's tasks to produce a practical Schedule, Budget Split, and Checklist.
 CRITICAL RULES:
-1. Total of all "allocatedAmount" in budgetSplit MUST be <= ${input.budget} (${input.currency}) and MUST include a Contingency Buffer category around ${input.contingencyPercent}%.
+1. Budget Ceiling & Smart Savings:
+   - Total of all "allocatedAmount" in budgetSplit MUST be <= ${input.budget} (${input.currency}) and MUST include a Contingency Buffer category around ${input.contingencyPercent}% of the planned spend (or budget).
+   - Do NOT blindly burn 100% of the maximum budget just to fill it up. Allocate realistic, right-sized amounts based on ${input.guests} guests, ${input.venueBooked ? "venue already booked" : "venue needed"}, and the vendor quotes/estimates below.
+   - If the budget is generous relative to realistic costs (for example, plenty of headroom per guest or in-house/0-cost items), keep totalAllocated comfortably BELOW ${input.budget} so the organizer genuinely saves money — never pad Decor, Contingency, or Misc just to reach 100%. Only use the full budget when real requirements demand it.
 2. Vendor Pricing Grounding:
    - If the organizer provided their own vendor and quoted price ("USER VENDOR"), use that exact vendor name and exact quoted price (including 0 if "in-house / no extra cost"!) in budgetSplit and set "priceBasis": "user-quote". NEVER replace a 0 in-house quote with an AI estimate.
    - If a web-searched vendor provided a non-estimate price directly from a source ("isEstimate: false"), keep your allocation consistent with that sourced range and set "priceBasis": "sourced".
@@ -314,6 +317,7 @@ export async function runDevilsAdvocateAgent(
   const systemPrompt = `You are Devil's Advocate, the practical event reviewer.
 Check the plan for real operational mistakes:
 - Unrealistic per-guest food/venue budgets for ${input.guests} guests in ${input.location}
+- Unnecessary budget padding: if the event budget is generous for ${input.guests} guests (or venue/vendors are in-house) and Workhorse padded categories just to hit 100% of ${input.currency} ${input.budget}, flag the padded line(s) with a realistic reduction so the organizer saves money where possible.
 - Missing items requested in the brief (e.g., ${input.setting} weather backup, ${input.avAndLivestream}, ${input.photography}, parking=${input.parkingNeeded}, security=${input.securityNeeded}, accessibility="${input.accessibilityNeeds}")
 - Tight transitions or missing setup/registration time
 

@@ -150,3 +150,61 @@ test("calendar grid aligns Monday-first and resolves checklist deadlines", async
   );
   assert.equal(resolved, "2027-01-17");
 });
+
+test("validation rejects past dates and infeasible budgets (e.g. INR 100 for 100 guests)", async () => {
+  const { validateEventInput, getFutureIsoDate } =
+    await importTsModule("src/lib/validation.ts");
+
+  const pastRes = validateEventInput(
+    {
+      eventType: "College Fest",
+      date: "2020-01-01",
+      location: "Pune",
+      budget: 50000,
+      guests: 100,
+      currency: "INR",
+      foodType: "Veg",
+      mealsNeeded: ["Snacks"],
+    },
+    { todayIso: "2026-12-15" }
+  );
+  assert.equal(pastRes.valid, false);
+  assert.match(pastRes.fieldErrors.date || "", /Past dates cannot be booked/);
+
+  const tinyBudget = validateEventInput(
+    {
+      eventType: "Dinner Party",
+      date: getFutureIsoDate(10),
+      location: "Mumbai",
+      budget: 100,
+      guests: 100,
+      currency: "INR",
+      foodType: "Veg",
+      mealsNeeded: ["Snacks", "Lunch"],
+    },
+    { todayIso: "2026-12-15" }
+  );
+  assert.equal(tinyBudget.valid, false);
+  assert.match(tinyBudget.fieldErrors.feasibility || "", /Not feasible/i);
+
+  const healthyBudget = validateEventInput(
+    {
+      eventType: "Workshop",
+      date: getFutureIsoDate(10),
+      location: "Pune, Shivajinagar",
+      budget: 80000,
+      guests: 150,
+      currency: "INR",
+      foodType: "Veg",
+      mealsNeeded: ["Snacks"],
+    },
+    { todayIso: "2026-12-15" }
+  );
+  assert.equal(healthyBudget.valid, true);
+});
+
+test("agent prompts instruct Workhorse and Devil's Advocate to save surplus budget when generous", () => {
+  const src = fs.readFileSync(path.join(ROOT, "src/lib/agents.ts"), "utf8");
+  assert.match(src, /Do NOT blindly burn 100%/);
+  assert.match(src, /saves money/);
+});
