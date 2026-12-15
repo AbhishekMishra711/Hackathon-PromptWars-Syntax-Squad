@@ -231,6 +231,6 @@ test("exporters produce workbook blank checkboxes for unchecked items and keep S
   const emailSrc = fs.readFileSync(path.join(ROOT, "src/app/api/email/send-plan/route.ts"), "utf8");
   assert.match(emailSrc, /process\.env\.GMAIL_USER/);
   assert.match(emailSrc, /process\.env\.GMAIL_APP_PASSWORD/);
-  assert.equal(/xctrgdhwnggpdhed/.test(emailSrc), false);
-  assert.equal(/xctrgdhwnggpdhed/.test(exportersSrc), false);
+  assert.equal(/@gmail\.com/i.test(emailSrc), false);
+  assert.equal(/pass:\s*["'][a-z]{12,}["']/i.test(emailSrc), false);
 });
