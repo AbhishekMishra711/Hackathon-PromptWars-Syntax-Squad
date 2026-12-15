@@ -73,6 +73,9 @@ export default function HomePage() {
   const hydratedRef = useRef(false);
   const mainScrollRef = useRef<HTMLElement | null>(null);
   const [savedAtLabel, setSavedAtLabel] = useState<string | null>(null);
+  const [scrollyProgress, setScrollyProgress] = useState(0);
+
+  const isInCinematicLanding = stage === "landing" && scrollyProgress < 0.96;
 
   const hasExistingPlan = plans.length > 0;
 
@@ -742,8 +745,18 @@ export default function HomePage() {
 
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-[#F8FAFC] text-[#0F1E3D]">
-      {/* Roomy Header: Logo Left, Links Centered, CTA Right */}
-      <header className="shrink-0 border-b border-slate-200 bg-white">
+      {/* Roomy Header: hidden during full-screen adventure, slides in cleanly after */}
+      <header
+        className={
+          stage === "landing"
+            ? `fixed inset-x-0 top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-md transition-all duration-300 ${
+                isInCinematicLanding
+                  ? "pointer-events-none -translate-y-full opacity-0"
+                  : "translate-y-0 opacity-100"
+              }`
+            : "shrink-0 border-b border-slate-200 bg-white"
+        }
+      >
         <div className="mx-auto grid max-w-7xl grid-cols-[1fr_auto] items-center gap-4 px-5 py-3.5 sm:px-6 sm:py-4 md:grid-cols-[1fr_auto_1fr]">
           <button
             type="button"
@@ -804,26 +817,33 @@ export default function HomePage() {
       {/* Main Content Area */}
       <main
         ref={mainScrollRef}
-        className="mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col overflow-y-auto px-5 py-3.5 sm:py-4"
+        className={
+          stage === "landing"
+            ? "min-h-0 w-full flex-1 overflow-y-auto"
+            : "mx-auto flex min-h-0 w-full max-w-7xl flex-1 flex-col overflow-y-auto px-5 py-3.5 sm:py-4"
+        }
       >
         {stage === "landing" && (
-          <div className="flex flex-col gap-6 pb-4">
+          <div className="flex flex-col">
             <ScrollytellingHero
               hasExistingPlan={hasExistingPlan}
               onStartPlanning={() => setStage("form")}
               onContinuePlan={() => setStage("results")}
-              onSkipToLauncher={() =>
+              onProgressChange={setScrollyProgress}
+              onSkipToLauncher={() => {
+                setScrollyProgress(1);
                 document
                   .getElementById("planner-launch")
-                  ?.scrollIntoView({ behavior: "smooth" })
-              }
+                  ?.scrollIntoView({ behavior: "smooth" });
+              }}
             />
 
-            {/* Hero Section sized cleanly with 50/50 split */}
-            <section
-              id="planner-launch"
-              className="grid min-h-[420px] grid-cols-1 items-center gap-6 rounded-2xl border border-slate-200 bg-white px-6 py-6 sm:px-9 sm:py-8 lg:grid-cols-2"
-            >
+            <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-5 pt-24 pb-8">
+              {/* Hero Section sized cleanly with 50/50 split */}
+              <section
+                id="planner-launch"
+                className="grid min-h-[420px] grid-cols-1 items-center gap-6 rounded-2xl border border-slate-200 bg-white px-6 py-6 sm:px-9 sm:py-8 lg:grid-cols-2"
+              >
               <div className="space-y-4">
                 <span className="inline-block rounded-lg bg-blue-50 px-3 py-1 text-xs font-semibold text-[#1E4EEB]">
                   Event Planning Workspace
@@ -945,6 +965,7 @@ export default function HomePage() {
                 </div>
               </div>
             </section>
+            </div>
           </div>
         )}
 
@@ -1019,27 +1040,29 @@ export default function HomePage() {
         )}
       </main>
 
-      {/* Footer */}
-      <footer className="shrink-0 border-t border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-2.5 text-xs text-slate-500">
-          <div className="flex items-center gap-3">
-            <span className="font-semibold text-[#0F1E3D]">Eventwise</span>
-            <span>·</span>
-            <span>Built for PromptWars x Syntax Squad</span>
+      {/* Footer (hidden during full-screen adventure; visible once scrolled down or inside workspace) */}
+      {!isInCinematicLanding && (
+        <footer className="shrink-0 border-t border-slate-200 bg-white">
+          <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-2.5 text-xs text-slate-500">
+            <div className="flex items-center gap-3">
+              <span className="font-semibold text-[#0F1E3D]">Eventwise</span>
+              <span>·</span>
+              <span>Built for PromptWars x Syntax Squad</span>
+            </div>
+            <div className="flex items-center gap-4">
+              <Link href="/about" className="transition hover:text-[#1E4EEB]">
+                About Us
+              </Link>
+              <Link href="/terms" className="transition hover:text-[#1E4EEB]">
+                Terms &amp; Conditions
+              </Link>
+              <Link href="/privacy" className="transition hover:text-[#1E4EEB]">
+                Privacy Policy
+              </Link>
+            </div>
           </div>
-          <div className="flex items-center gap-4">
-            <Link href="/about" className="transition hover:text-[#1E4EEB]">
-              About Us
-            </Link>
-            <Link href="/terms" className="transition hover:text-[#1E4EEB]">
-              Terms &amp; Conditions
-            </Link>
-            <Link href="/privacy" className="transition hover:text-[#1E4EEB]">
-              Privacy Policy
-            </Link>
-          </div>
-        </div>
-      </footer>
+        </footer>
+      )}
     </div>
   );
 }

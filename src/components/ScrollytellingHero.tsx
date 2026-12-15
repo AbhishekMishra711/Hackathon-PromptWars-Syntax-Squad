@@ -19,35 +19,39 @@ interface ScrollytellingHeroProps {
   onStartPlanning: () => void;
   onContinuePlan: () => void;
   onSkipToLauncher: () => void;
+  onProgressChange?: (progress: number) => void;
 }
 
 const CHAPTERS = [
   {
     id: "intro",
-    min: 0.08,
+    min: 0.06,
     max: 0.34,
-    pill: "01 Intro",
-    tag: "01 · Brief Once",
-    title: "Capture every variable in seconds.",
-    body: "Enter your date, city, guest count, and budget once — with automatic location detection and realistic feasibility checks.",
+    pill: "01 Awakening",
+    eyebrow: "ACT I · ONE BRIEF",
+    title: "One brief. Zero chaos.",
+    body: "Capture date, city, guest count, and budget in seconds — with automatic location detection and realistic checks.",
+    bg: "#F5F5F5",
   },
   {
     id: "vendors",
     min: 0.35,
     max: 0.67,
-    pill: "02 Vendors & Budget",
-    tag: "02 · Vendors, Timeline & Budget",
-    title: "Sourced local vendors and a verified split.",
-    body: "Pick real local providers near your venue or use your own quotes. Workhorse builds a clash-free timeline and saves surplus budget.",
+    pill: "02 Orchestration",
+    eyebrow: "ACT II · AGENTS & VENDORS",
+    title: "Real local vendors. Smart budgets.",
+    body: "Mastermind maps what you need, Tavily finds local options near your venue, and Workhorse trims extra spend.",
+    bg: "#ECE9E3",
   },
   {
     id: "verify",
     min: 0.68,
     max: 1.01,
-    pill: "03 Verify & Calendar",
-    tag: "03 · Verified & Calendar Ready",
-    title: "Checked in code. Ready to sync.",
-    body: "Devil's Advocate and Python catch math or timing flaws, adjust plans live, and export Word, PDF, and Google / .ics Calendar.",
+    pill: "03 Launch Ready",
+    eyebrow: "ACT III · VERIFIED & SYNCED",
+    title: "Checked in code. Ready for Event Day.",
+    body: "Devil's Advocate and Python catch every flaw. Adjust live anytime and export Word, PDF, or Calendar.",
+    bg: "#EFECE7",
   },
 ];
 
@@ -56,6 +60,7 @@ export function ScrollytellingHero({
   onStartPlanning,
   onContinuePlan,
   onSkipToLauncher,
+  onProgressChange,
 }: ScrollytellingHeroProps) {
   const runwayRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -97,13 +102,13 @@ export function ScrollytellingHero({
       for (let i = 1; i < FRAMES_PER_CHAPTER; i++) {
         loadFrame(i);
       }
-    }, 40);
+    }, 30);
 
     const t2 = window.setTimeout(() => {
       for (let i = FRAMES_PER_CHAPTER; i < TOTAL_FRAMES; i++) {
         loadFrame(i);
       }
-    }, 220);
+    }, 180);
 
     return () => {
       cancelled = true;
@@ -112,7 +117,7 @@ export function ScrollytellingHero({
     };
   }, []);
 
-  // Scroll listener + RAF frame scrubbing across all 180 frames
+  // Scroll listener + RAF smooth frame scrubbing across all 180 frames
   useEffect(() => {
     const runway = runwayRef.current;
     if (!runway) return;
@@ -136,6 +141,7 @@ export function ScrollytellingHero({
 
       targetFrameRef.current = nextProgress * (TOTAL_FRAMES - 1);
       setProgress(nextProgress);
+      onProgressChange?.(nextProgress);
     };
 
     updateTargetFromScroll();
@@ -190,40 +196,47 @@ export function ScrollytellingHero({
       scrollParent.removeEventListener("scroll", updateTargetFromScroll);
       window.removeEventListener("resize", updateTargetFromScroll);
     };
-  }, []);
+  }, [onProgressChange]);
 
   const activeChapter = CHAPTERS.find(
     (ch) => progress >= ch.min && progress <= ch.max
   );
 
-  const showOpeningCue = progress < 0.08;
+  const stageBg = activeChapter?.bg ?? "#F5F5F5";
+  const isOpening = progress < 0.06;
 
   return (
     <section
       ref={runwayRef}
-      aria-label="Eventwise interactive scrollytelling showcase"
-      className="relative h-[380vh] w-full"
+      aria-label="Eventwise full-screen scrollytelling experience"
+      className="relative h-[400vh] w-full"
     >
-      {/* Sticky full-viewport stage */}
-      <div className="sticky top-0 flex h-[calc(100vh-118px)] min-h-[460px] w-full flex-col items-center justify-center overflow-hidden rounded-2xl border border-slate-200/80 bg-[#F7F8FA]">
-        {/* Top bar: progress, active chapter pills, and skip */}
-        <div className="absolute inset-x-0 top-0 z-20 flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 sm:px-7">
-          <div className="flex items-center gap-3">
-            <div className="h-1.5 w-24 overflow-hidden rounded-full bg-slate-200/80 sm:w-36">
-              <div
-                style={{ width: `${Math.round(progress * 100)}%` }}
-                className="h-full rounded-full bg-[#1E4EEB] transition-[width] duration-75"
-              />
-            </div>
+      {/* Full-screen edge-to-edge sticky stage */}
+      <div
+        style={{ backgroundColor: stageBg }}
+        className="sticky top-0 flex h-screen w-full flex-col items-center justify-center overflow-hidden transition-colors duration-500"
+      >
+        {/* Minimal floating top HUD (only brand badge + skip/continue) */}
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-3 px-6 py-5 sm:px-10">
+          <div className="pointer-events-auto flex items-center gap-2.5 rounded-full border border-black/5 bg-white/75 px-3.5 py-1.5 shadow-sm backdrop-blur-md">
+            <img
+              src="/eventwise-logo.svg"
+              alt="Eventwise"
+              className="h-5 w-5"
+            />
+            <span className="text-xs font-semibold text-[#16233B]">
+              Eventwise
+            </span>
+            <span className="hidden h-3 w-px bg-slate-300 sm:inline-block" />
             <div className="hidden items-center gap-1.5 sm:flex">
               {CHAPTERS.map((ch) => {
                 const isActive = activeChapter?.id === ch.id;
                 return (
                   <span
                     key={ch.id}
-                    className={`rounded-md px-2 py-0.5 text-[11px] font-medium transition ${
+                    className={`rounded-full px-2 py-0.5 text-[11px] font-medium transition ${
                       isActive
-                        ? "bg-blue-100 text-[#1E4EEB]"
+                        ? "bg-[#1E4EEB] text-white"
                         : "text-slate-400"
                     }`}
                   >
@@ -234,95 +247,108 @@ export function ScrollytellingHero({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="pointer-events-auto flex items-center gap-2">
             {hasExistingPlan && (
               <button
                 type="button"
                 onClick={onContinuePlan}
-                className="rounded-lg bg-[#1E4EEB] px-3 py-1.5 text-xs font-medium text-white shadow-sm transition hover:bg-[#173DC2]"
+                className="rounded-full bg-[#1E4EEB] px-4 py-1.5 text-xs font-medium text-white shadow-sm transition hover:bg-[#173DC2]"
               >
-                Continue your plan
+                Go to your plan
               </button>
             )}
             <button
               type="button"
               onClick={onSkipToLauncher}
-              className="rounded-lg border border-slate-200 bg-white/90 px-3 py-1.5 text-xs font-medium text-slate-600 backdrop-blur-sm transition hover:border-blue-300 hover:text-[#1E4EEB]"
+              className="rounded-full border border-black/10 bg-white/80 px-4 py-1.5 text-xs font-medium text-[#16233B] shadow-sm backdrop-blur-md transition hover:border-[#1E4EEB] hover:text-[#1E4EEB]"
             >
-              Skip intro &darr;
+              Skip to planner &darr;
             </button>
           </div>
         </div>
 
-        {/* Canvas scrubbed smoothly across 3 video chapters */}
-        <div className="relative flex w-full max-w-4xl items-center justify-center px-4">
+        {/* Full-bleed radial-feathered canvas (zero visible box border) */}
+        <div className="relative flex h-full w-full items-center justify-center">
           <canvas
             ref={canvasRef}
             width={960}
             height={540}
-            aria-label="Eventwise animated scrollytelling canvas"
-            className="aspect-video w-full max-h-[62vh] rounded-xl object-contain"
+            aria-label="Eventwise animated adventure sequence"
+            className="h-[78vh] w-[94vw] max-w-6xl object-contain"
             style={{
               maskImage:
-                "radial-gradient(ellipse 90% 86% at 50% 50%, #000 74%, transparent 100%)",
+                "radial-gradient(ellipse 74% 72% at 50% 50%, #000 58%, transparent 100%)",
               WebkitMaskImage:
-                "radial-gradient(ellipse 90% 86% at 50% 50%, #000 74%, transparent 100%)",
+                "radial-gradient(ellipse 74% 72% at 50% 50%, #000 58%, transparent 100%)",
             }}
           />
         </div>
 
-        {/* Opening cue at scroll 0 */}
+        {/* Opening screen cue at 0% scroll */}
         <div
-          className={`pointer-events-none absolute inset-x-0 bottom-6 z-20 flex flex-col items-center gap-1.5 transition-all duration-300 ${
-            showOpeningCue
+          className={`pointer-events-none absolute inset-x-0 bottom-10 z-20 flex flex-col items-center gap-2 px-4 text-center transition-all duration-500 ${
+            isOpening
               ? "translate-y-0 opacity-100"
-              : "translate-y-3 opacity-0"
+              : "translate-y-4 opacity-0"
           }`}
         >
-          <span className="rounded-full border border-slate-200 bg-white/90 px-3.5 py-1 text-xs font-medium text-slate-600 shadow-sm backdrop-blur-sm">
-            Scroll down to unfold Eventwise
-          </span>
-          <span
-            aria-hidden="true"
-            className="animate-bounce text-sm font-semibold text-[#1E4EEB]"
-          >
-            &darr;
-          </span>
-          {loadedCount < 10 && (
-            <span className="text-[10px] text-slate-400">
-              Preparing scenes...
+          <p className="text-sm font-medium tracking-wide text-slate-600">
+            Scroll slowly to unfold Eventwise
+          </p>
+          <div className="flex h-8 w-5 items-start justify-center rounded-full border border-slate-400/70 p-1">
+            <span className="h-2 w-1 animate-bounce rounded-full bg-[#1E4EEB]" />
+          </div>
+          {loadedCount < 15 && (
+            <span className="text-[11px] text-slate-400">
+              Loading visual sequence...
             </span>
           )}
         </div>
 
-        {/* Chapter caption overlay synced to the active video beat */}
+        {/* Cinematic floating chapter narrative (no boxy card edges) */}
         {activeChapter && (
           <div
             key={activeChapter.id}
-            className="animate-fade-slide absolute inset-x-4 bottom-5 z-20 mx-auto max-w-xl rounded-2xl border border-slate-200/90 bg-white/92 px-5 py-4 shadow-sm backdrop-blur-md sm:inset-x-auto"
+            className="animate-fade-slide pointer-events-none absolute inset-x-0 bottom-8 z-20 mx-auto flex max-w-2xl flex-col items-center px-6 text-center"
           >
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="rounded-md bg-blue-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-[#1E4EEB]">
-                {activeChapter.tag}
-              </span>
-              {activeChapter.id === "verify" && (
+            <span className="rounded-full bg-white/80 px-3 py-1 font-mono text-[11px] font-semibold tracking-wider text-[#1E4EEB] shadow-sm backdrop-blur-md">
+              {activeChapter.eyebrow}
+            </span>
+            <h2 className="mt-2.5 text-2xl font-semibold text-[#16233B] drop-shadow-sm sm:text-3xl">
+              {activeChapter.title}
+            </h2>
+            <p className="mt-1.5 max-w-xl text-xs leading-relaxed text-slate-600 sm:text-sm">
+              {activeChapter.body}
+            </p>
+
+            {activeChapter.id === "verify" && (
+              <div className="pointer-events-auto mt-4 flex flex-wrap items-center justify-center gap-2.5">
                 <button
                   type="button"
                   onClick={hasExistingPlan ? onContinuePlan : onStartPlanning}
-                  className="rounded-lg bg-[#1E4EEB] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#173DC2]"
+                  className="rounded-full bg-[#1E4EEB] px-6 py-2.5 text-xs font-semibold text-white shadow-md transition hover:bg-[#173DC2]"
                 >
-                  {hasExistingPlan ? "Go to your plan →" : "Start Planning →"}
+                  {hasExistingPlan ? "Continue your plan →" : "Start Planning →"}
                 </button>
-              )}
-            </div>
-            <h2 className="mt-1.5 text-base font-semibold text-[#16233B] sm:text-lg">
-              {activeChapter.title}
-            </h2>
-            <p className="mt-1 text-xs leading-relaxed text-slate-600">
-              {activeChapter.body}
-            </p>
+                <button
+                  type="button"
+                  onClick={onSkipToLauncher}
+                  className="rounded-full border border-slate-300 bg-white/85 px-5 py-2.5 text-xs font-medium text-[#16233B] backdrop-blur-md transition hover:border-[#1E4EEB] hover:text-[#1E4EEB]"
+                >
+                  Try Presets &darr;
+                </button>
+              </div>
+            )}
           </div>
         )}
+
+        {/* Bottom hairline scroll progress rail */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 h-1 bg-black/5">
+          <div
+            style={{ width: `${Math.round(progress * 100)}%` }}
+            className="h-full bg-[#1E4EEB] transition-[width] duration-75"
+          />
+        </div>
       </div>
     </section>
   );
