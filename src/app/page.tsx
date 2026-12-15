@@ -6,7 +6,6 @@ import {
   DEFAULT_PRESETS,
   EventBriefForm,
 } from "@/components/EventBriefForm";
-import { HeroShowcase } from "@/components/HeroShowcase";
 import { ScrollytellingHero } from "@/components/ScrollytellingHero";
 import {
   PlanResultsPanel,
@@ -838,27 +837,20 @@ export default function HomePage() {
               }}
             />
 
-            <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-5 pt-24 pb-8">
-              {/* Hero Section sized cleanly with 50/50 split */}
+            <div className="mx-auto flex w-full max-w-5xl flex-col gap-10 px-5 pt-28 pb-14">
+              {/* Clean Centered Launcher with generous whitespace (no slideshow clutter) */}
               <section
                 id="planner-launch"
-                className="grid min-h-[420px] grid-cols-1 items-center gap-6 rounded-2xl border border-slate-200 bg-white px-6 py-6 sm:px-9 sm:py-8 lg:grid-cols-2"
+                className="flex flex-col items-center rounded-2xl border border-slate-200 bg-white px-6 py-12 text-center sm:px-12 sm:py-16"
               >
-              <div className="space-y-4">
-                <span className="inline-block rounded-lg bg-blue-50 px-3 py-1 text-xs font-semibold text-[#1E4EEB]">
-                  Event Planning Workspace
-                </span>
-                <h1 className="text-3xl font-semibold text-[#16233B] sm:text-4xl">
+                <h1 className="max-w-xl text-3xl font-semibold text-[#16233B] sm:text-4xl">
                   Plan, check and finalize your event.
                 </h1>
-                <p className="max-w-lg text-sm leading-relaxed text-slate-600">
-                  Enter your brief once. Eventwise splits the work across three
-                  focused reviewers, sources real local vendors for you to
-                  confirm, verifies budget totals and timings in code, and
-                  exports a clean Word, PDF, or Calendar run-sheet.
+                <p className="mt-3 max-w-md text-sm leading-relaxed text-slate-500">
+                  One brief, real local vendors, code-verified math, and instant Word, PDF &amp; Calendar exports.
                 </p>
 
-                <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                <div className="mt-7 flex flex-wrap items-center justify-center gap-2.5">
                   {hasExistingPlan ? (
                     <>
                       <button
@@ -890,7 +882,7 @@ export default function HomePage() {
                           key={preset.label}
                           type="button"
                           onClick={() => startWithPreset(preset.data)}
-                          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 transition hover:border-[#1E4EEB] hover:bg-blue-50 hover:text-[#1E4EEB]"
+                          className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs font-medium text-slate-700 transition hover:border-[#1E4EEB] hover:bg-blue-50 hover:text-[#1E4EEB]"
                         >
                           Try {preset.label}
                         </button>
@@ -898,10 +890,7 @@ export default function HomePage() {
                     </>
                   )}
                 </div>
-              </div>
-
-              <HeroShowcase />
-            </section>
+              </section>
 
             {/* Compact 3-Step Strip with Visual Icons */}
             <section className="grid shrink-0 grid-cols-1 gap-3.5 md:grid-cols-3">
