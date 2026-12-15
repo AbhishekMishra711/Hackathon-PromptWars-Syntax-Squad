@@ -582,12 +582,12 @@ export function AgentPipelinePanel({
             }`}
           >
             <div
-              className={`rounded-[13px] border p-3.5 transition ${
+              className={`rounded-[13px] p-3.5 transition ${
                 isPlannerActive
-                  ? "border-transparent bg-gradient-to-b from-blue-50/60 to-white"
+                  ? "border-0 bg-white"
                   : plannerDone
-                    ? "border-blue-200/80 bg-white"
-                    : "border-slate-200/80 bg-white"
+                    ? "border border-blue-200/80 bg-white"
+                    : "border border-slate-200/80 bg-white"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
@@ -682,12 +682,12 @@ export function AgentPipelinePanel({
             }`}
           >
             <div
-              className={`rounded-[13px] border p-3.5 transition ${
+              className={`rounded-[13px] p-3.5 transition ${
                 isBuilderActive
-                  ? "border-transparent bg-gradient-to-b from-emerald-50/60 to-white"
+                  ? "border-0 bg-white"
                   : builderDone
-                    ? "border-emerald-200/80 bg-white"
-                    : "border-slate-200/80 bg-white"
+                    ? "border border-emerald-200/80 bg-white"
+                    : "border border-slate-200/80 bg-white"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
@@ -800,14 +800,14 @@ export function AgentPipelinePanel({
             }`}
           >
             <div
-              className={`rounded-[13px] border p-3.5 transition ${
+              className={`rounded-[13px] p-3.5 transition ${
                 isReviewerActive
-                  ? "border-transparent bg-gradient-to-b from-amber-50/60 to-white"
+                  ? "border-0 bg-white"
                   : latestCritique?.approved
-                    ? "border-emerald-200/80 bg-white"
+                    ? "border border-emerald-200/80 bg-white"
                     : reviewerDone
-                      ? "border-rose-200/80 bg-white"
-                      : "border-slate-200/80 bg-white"
+                      ? "border border-rose-200/80 bg-white"
+                      : "border border-slate-200/80 bg-white"
               }`}
             >
               <div className="flex items-center justify-between gap-2">
