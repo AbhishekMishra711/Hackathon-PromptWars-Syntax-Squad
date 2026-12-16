@@ -1,11 +1,11 @@
 # Eventwise
 
-**Eventwise | Plan, check and finalize your event.**  
+**Eventwise | Plan, check, and finalize your event.**  
 Built for **PromptWars x Syntax Squad**.
 
 ---
 
-## Live Link
+## Live Application
 
 - **Live Web App:** https://eventwise-ai-xi.vercel.app/
 
@@ -13,7 +13,7 @@ Built for **PromptWars x Syntax Squad**.
 
 ## Team & Roles
 
-- **Abhishek Mishra** — *Lead Developer & System Architect*: Designed and built the multi-agent pipeline (**Planner**, **Builder**, **Reviewer**), grounded vendor search & pricing estimator, frontend architecture & scrollytelling UX, deterministic code validator, exports, and CI/CD deployment.
+- **Abhishek Mishra** — *Lead Developer & System Architect*: Designed and built the multi-agent pipeline (**Planner**, **Builder**, **Reviewer**), grounded vendor search & pricing estimator, frontend architecture & scrollytelling UX, deterministic Python validator, exports, and CI/CD deployment.
 - **Nitish P** — *Product QA, UX Testing & Documentation*: Collaborated on UI/UX feedback, end-to-end feature validation across event scenarios, walkthrough demo preparation, and documentation.
 
 ---
@@ -21,50 +21,44 @@ Built for **PromptWars x Syntax Squad**.
 ## Chosen Vertical
 
 - **Vertical:** `event manager ai` (*Problem Statement: The Agent Trio — AI Event Planner*)
-- **Goal:** Build and deploy an Event Planner web application where the user enters event parameters and three collaborating agents (**Planner**, **Builder**, and **Reviewer** — backed by APIs `/api/agents/mastermind`, `/api/agents/workhorse`, `/api/agents/devils-advocate`) produce a verified **Schedule**, **Budget Split**, and **Checklist**.
+- **Objective:** Deliver an end-to-end AI Event Planner where organizers enter event parameters and three specialized agents (**Planner**, **Builder**, and **Reviewer** — powered by `/api/agents/mastermind`, `/api/agents/workhorse`, and `/api/agents/devils-advocate`) collaborate with deterministic Python verification to produce an actionable **Schedule**, **Budget Split**, **Checklist**, **Calendar**, and print-ready exports.
 
 ---
 
-## Approach and Logic
+## Architecture & Multi-Agent Pipeline
 
-Eventwise separates strategic planning, execution, and adversarial verification so a single LLM pass cannot overlook overspending, overlapping schedules, or missing logistics:
+Eventwise separates scoping, drafting, and verification into distinct stages so every plan is grounded in real local vendor data and verified mathematically before delivery:
 
-1. **Mastermind (`/api/agents/mastermind`):** Reads the full event brief, computes per-guest budget ceilings and days until the event, breaks the work into assigned tasks for Workhorse, and identifies which rental/service categories require vendors.
-2. **Vendor Intake & Grounded Search (`/api/vendors/search`):** Before budgeting, the user confirms whether they already have their own vendor and quote (including `0` for in-house resources) or wants local options searched near the event location. Server-side search cascades across Tavily (if configured), DuckDuckGo, Bing, and OpenStreetMap Nominatim while filtering out irrelevant/login pages, and computes a realistic budget-scaled city average estimate when prices are unavailable.
-3. **Workhorse (`/api/agents/workhorse`):** Generates `v1` of the Schedule, Budget table, and phased Checklist using confirmed quotes (`user-quote`), sourced ranges (`sourced`), or explicitly labelled `estimate` lines. On subsequent rounds, Workhorse addresses every flagged issue and trims excess spend where practical.
-4. **Deterministic Code Validator + Devil's Advocate (`/api/py_validate`, `python/validate_plan.py`, `/api/agents/devils-advocate`):**
-   - **Plain Python Code Checks:** Verifies exact budget sums (`totalAllocated <= budget`), contingency buffer presence, 24-hour `HH:MM` time formatting, chronological order, event window bounds, and zero schedule overlaps.
-   - **Devil's Advocate LLM Review:** Inspects practical feasibility (per-guest catering realism, indoor/outdoor weather backup, AV/security/accessibility coverage) and outputs concrete problem/fix pairs. If issues exist, work is sent back to Workhorse in a dynamic loop (up to 4 rounds) until approved.
+1. **Planner (`/api/agents/mastermind`):** Analyzes the full event brief, computes per-guest budget targets and lead time, breaks the event into structured tasks for the Builder, and identifies applicable rental and service categories.
+2. **Vendor Intake & Grounded Search (`/api/vendors/search`):** Organizers can enter their own confirmed vendor quotes (including `0` for in-house resources) or search local options near the event location. Server-side search queries Tavily (when configured), DuckDuckGo, Bing, and OpenStreetMap Nominatim, filters results to relevant local listings, and provides a budget-scaled city average estimate when live rates are not listed.
+3. **Builder (`/api/agents/workhorse`):** Produces the **Schedule**, **Budget Split**, and phased **Checklist** (`Pre-Event`, `Day-Of`, `Post-Event`) tagged with pricing provenance (`user-quote`, `sourced`, or `estimate`). Supports both automated revision passes and live organizer adjustment requests.
+4. **Deterministic Python Validator + Reviewer (`/api/py_validate`, `python/validate_plan.py`, `/api/agents/devils-advocate`):**
+   - **Python Code Validator:** Independently verifies budget totals (`totalAllocated <= budget`), contingency buffer allocation, 24-hour `HH:MM` formatting, chronological ordering, event window bounds, checklist completeness, and zero schedule overlaps.
+   - **Reviewer Agent:** Audits operational readiness (per-guest catering realism, indoor/outdoor weather contingencies, AV, security, parking, and accessibility coverage) and issues structured problem/fix pairs. Any flagged items route back to Builder until approved.
 
 ```mermaid
 flowchart LR
-    U["Event Brief + Additional Options"] --> M["1. Mastermind\nTasks + Required Rentals"]
-    M --> VI["Vendor Intake\nOwn Quote or Web Search"]
-    VI --> W["2. Workhorse\nSchedule, Editable Budget & Checklist"]
-    W --> PY["Python Validator\nBudget Sum & Schedule Overlaps"]
-    PY --> DA["3. Devil's Advocate\nConcrete Issues & Reasoning"]
-    DA -- "Issues Flagged (Dynamic Loop)" --> W
-    DA -- "Approved" --> OUT["Eventwise Workspace + .docx / .pdf Export"]
+    U["Event Brief & Options"] --> M["1. Planner\nTasks & Vendor Scope"]
+    M --> VI["Vendor Intake\nOwn Quote or Local Search"]
+    VI --> W["2. Builder\nSchedule, Budget & Checklist"]
+    W --> PY["Python Validator\nBudget Totals & Overlap Checks"]
+    PY --> DA["3. Reviewer\nOperational Audit & Reasoning"]
+    DA -- "Refinement Pass" --> W
+    DA -- "Approved" --> OUT["Workspace + .docx / .pdf / .ics / Email"]
 ```
 
 ---
 
-## How the Solution Works
+## Core Capabilities
 
-1. **Landing Overview:** Introduces the 3-step workflow (`Brief` → `Vendors` → `Verify & Export`) and preserves any generated plan if the user navigates back.
-2. **Step 1 — Event Brief:** Captures `Event Type`, `Date`, `Location`, `Budget`, and `Guests`, plus collapsible **Additional Options** with visible preset defaults. Submitting transitions cleanly to Step 2 while background-prefetching local vendor options.
-3. **Step 2 — Vendor Confirmation & Search Review:** Users specify any in-house/confirmed vendors (`0` supported for in-house) or review real local search options with a **Continue** button per result and custom override inputs.
-4. **Step 3 — Live Agent Run & Workspace:** Streams each agent's status with a fluid active border, `Thinking...` timer, and expandable `Thought for X seconds` reasoning steps. Once complete, the workspace organizes outputs into **Overview**, **Schedule**, **Budget** (stacked bar + editable table), **Checklist** (`x of y done` counter), **Vendors**, and **View Run**, plus print-ready **Word (`.docx`)** and **PDF (`.pdf`)** exports.
-
----
-
-## Assumptions Made
-
-- **Default Event Parameters:** When the user does not expand **Additional Options**, defaults are explicitly shown and applied (`10:00–16:00`, `Indoor`, `10%` contingency buffer, standard accessibility/parking/staffing defaults).
-- **In-House / Zero-Cost Vendors:** Entering `0` for an own/in-house vendor is treated as a confirmed ₹0/$0 cost rather than a missing price.
-- **Unpriced Search Results:** When live search returns a vendor without a listed price (or no listings in that area), an editable city-scaled average is generated and explicitly labelled `estimate` rather than inventing a vendor quote.
-- **Dynamic Loop Cap:** The Devil's Advocate → Workhorse revision loop runs dynamically until approved, capped at 4 rounds to prevent infinite loops and stay within serverless latency limits.
-- **Timezone & Format:** Schedule blocks use 24-hour `HH:MM` format for deterministic overlap verification.
+- **Guided 3-Step Workflow:**
+  1. **Event Brief:** Captures `Event Type`, `Date`, `Location` (with GPS reverse-lookup via `/api/location/reverse`), `Budget`, `Guests`, and collapsible **Additional Options** (`10:00–16:00`, `Indoor`, `10%` contingency default, catering, AV, decor, photography, security, volunteers, parking, and accessibility).
+  2. **Vendor Confirmation & Search Review:** Supports in-house/confirmed quotes (`0` supported as confirmed zero-cost) alongside live local search suggestions and custom overrides.
+  3. **Live Agent Workspace:** Streams agent progress with active timers and expandable reasoning steps. Organizes results into **Overview** (with version diffing), **Schedule**, **Budget** (stacked breakdown + editable table), **Checklist** (`x of y done` tracking), **Calendar** (monthly grid, Google Calendar links, and `.ics` download), **Vendors**, and **View Run**.
+- **Exports & Sharing:**
+  - **Word (`.docx`)** and **PDF (`.pdf`)** planning workbooks with vector checkboxes ready for printing.
+  - **iCalendar (`.ics`)** feed and one-click **Google Calendar** event links.
+  - **Email Delivery (`/api/email/send-plan`):** Sends the PDF, Word, and `.ics` kit directly via Gmail SMTP.
 
 ---
 
@@ -87,10 +81,11 @@ flowchart LR
 
 ---
 
-## Security & Secrets
+## Security & Configuration
 
-- API keys (`GEMINI_API_KEY`, optional `TAVILY_API_KEY`) are read strictly on the server from environment variables and are never hardcoded or exposed to the browser.
-- Environment files (`.env`, `.env.local`, `.env.*.local`) are excluded via [`.gitignore`](./.gitignore); see [`.env.example`](./.env.example) for required variable names.
+- API keys (`GEMINI_API_KEY`, optional `TAVILY_API_KEY`) and SMTP credentials (`GMAIL_USER`, `GMAIL_APP_PASSWORD`) are read exclusively on the server from environment variables.
+- Environment files (`.env`, `.env.local`, `.env.*.local`) are excluded via [`.gitignore`](./.gitignore); see [`.env.example`](./.env.example) for variable names.
+- Security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`) and URL scheme validation (`http`/`https` only) are enforced across the application.
 
 ---
 
@@ -99,7 +94,7 @@ flowchart LR
 ### Prerequisites
 - Node.js 18+
 - Python 3.10+
-- `GEMINI_API_KEY` environment variable (and optional `TAVILY_API_KEY`)
+- `GEMINI_API_KEY` environment variable (plus optional `TAVILY_API_KEY`, `GMAIL_USER`, `GMAIL_APP_PASSWORD`)
 
 ### Setup & Start
 ```bash
@@ -118,8 +113,9 @@ npm run dev
 
 Open `http://localhost:3000`.
 
-### Automated Tests
+### Automated Checks
 ```bash
-python -m unittest discover -s tests -v
+npm run lint
 npm test
+python -m unittest discover -s tests -v
 ```
