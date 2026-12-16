@@ -16,6 +16,7 @@ import {
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import { generateIcsContent } from "@/lib/calendar";
+import { slugify } from "@/lib/format";
 import type {
   EventInput,
   EventPlan,
@@ -29,12 +30,7 @@ function fmtMoney(amount: number, currency: EventInput["currency"]): string {
 }
 
 export function safeFileSlug(name: string): string {
-  return (
-    name
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "") || "event"
-  );
+  return slugify(name, "event");
 }
 
 function triggerDownload(blob: Blob, filename: string) {

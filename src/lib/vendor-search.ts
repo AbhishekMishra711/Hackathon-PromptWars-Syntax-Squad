@@ -1,4 +1,4 @@
-import { isSafeHttpUrl } from "@/lib/format";
+import { currencySymbol, formatMoney, isSafeHttpUrl } from "@/lib/format";
 import { callGeminiJson } from "@/lib/gemini";
 import type {
   CurrencyCode,
@@ -73,29 +73,63 @@ function extractCityParts(location: string): {
   };
 }
 
+const BROWSER_HEADERS = {
+  "User-Agent":
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
+  "Accept-Language": "en-IN,en;q=0.9",
+} as const;
+
+const NOMINATIM_HEADERS = {
+  "User-Agent": "EventwisePlanner/1.0 (https://eventwise-ai-xi.vercel.app)",
+} as const;
+
+interface VendorCategoryRule {
+  pattern: RegExp;
+  buildQuery: (geo: string) => string;
+  nominatimTerms: string[];
+}
+
+const VENDOR_CATEGORY_RULES: VendorCategoryRule[] = [
+  {
+    pattern: /cater|food|snack|meal|lunch|dinner|beverage/,
+    buildQuery: (geo) => `event caterers ${geo} price per plate packages`,
+    nominatimTerms: ["catering", "restaurant"],
+  },
+  {
+    pattern: /photo|video|media|camera/,
+    buildQuery: (geo) => `event photographer videographer ${geo} packages pricing`,
+    nominatimTerms: ["photo studio", "photography"],
+  },
+  {
+    pattern: /decor|stage|flower|atmosphere|theme/,
+    buildQuery: (geo) => `event stage decoration decorators ${geo} package cost`,
+    nominatimTerms: ["florist", "event planner"],
+  },
+  {
+    pattern: /sound|av|audio|mic|projector|livestream|lighting/,
+    buildQuery: (geo) => `sound system DJ projector AV rental events ${geo} price`,
+    nominatimTerms: ["sound electronics", "audio"],
+  },
+  {
+    pattern: /venue|hall|auditorium|banquet/,
+    buildQuery: (geo) => `banquet hall event venue ${geo} booking cost`,
+    nominatimTerms: ["banquet hall", "convention"],
+  },
+  {
+    pattern: /chair|table|furniture|tent|canopy|seating/,
+    buildQuery: (geo) => `event chairs tables tent rental ${geo} price`,
+    nominatimTerms: ["furniture rental", "tent"],
+  },
+];
+
 function buildVendorQuery(itemName: string, location: string): string {
   const { city, locality } = extractCityParts(location);
   const geo = locality ? `"${city}" ${locality}` : `"${city}"`;
   const lower = itemName.toLowerCase();
-  if (/cater|food|snack|meal|lunch|dinner|beverage/.test(lower)) {
-    return `event caterers ${geo} price per plate packages`;
-  }
-  if (/photo|video|media|camera/.test(lower)) {
-    return `event photographer videographer ${geo} packages pricing`;
-  }
-  if (/decor|stage|flower|atmosphere|theme/.test(lower)) {
-    return `event stage decoration decorators ${geo} package cost`;
-  }
-  if (/sound|av|audio|mic|projector|livestream|lighting/.test(lower)) {
-    return `sound system DJ projector AV rental events ${geo} price`;
-  }
-  if (/venue|hall|auditorium|banquet/.test(lower)) {
-    return `banquet hall event venue ${geo} booking cost`;
-  }
-  if (/chair|table|furniture|tent|canopy|seating/.test(lower)) {
-    return `event chairs tables tent rental ${geo} price`;
-  }
-  return `${itemName} event vendors services ${geo} price`;
+  const rule = VENDOR_CATEGORY_RULES.find((r) => r.pattern.test(lower));
+  return rule
+    ? rule.buildQuery(geo)
+    : `${itemName} event vendors services ${geo} price`;
 }
 
 function decodeHtml(str: string): string {
@@ -196,11 +230,7 @@ async function searchWithDuckDuckGo(query: string): Promise<RawSearchHit[]> {
     `https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}`,
     {
       signal: AbortSignal.timeout(6500),
-      headers: {
-        "User-Agent":
-          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
-        "Accept-Language": "en-IN,en;q=0.9",
-      },
+      headers: BROWSER_HEADERS,
     }
   );
   if (!res.ok) return [];
@@ -237,11 +267,7 @@ async function searchWithBing(query: string): Promise<RawSearchHit[]> {
     `https://www.bing.com/search?q=${encodeURIComponent(query)}`,
     {
       signal: AbortSignal.timeout(6500),
-      headers: {
-        "User-Agent":
-          "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36",
-        "Accept-Language": "en-IN,en;q=0.9",
-      },
+      headers: BROWSER_HEADERS,
     }
   );
   if (!res.ok) return [];
@@ -269,24 +295,8 @@ async function searchWithBing(query: string): Promise<RawSearchHit[]> {
 
 function getNominatimSearchTerms(itemName: string): string[] {
   const lower = itemName.toLowerCase();
-  if (/cater|food|snack|meal|lunch|dinner|beverage/.test(lower)) {
-    return ["catering", "restaurant"];
-  }
-  if (/photo|video|media|camera/.test(lower)) {
-    return ["photo studio", "photography"];
-  }
-  if (/decor|stage|flower|atmosphere|theme/.test(lower)) {
-    return ["florist", "event planner"];
-  }
-  if (/sound|av|audio|mic|projector|livestream|lighting/.test(lower)) {
-    return ["sound electronics", "audio"];
-  }
-  if (/venue|hall|auditorium|banquet/.test(lower)) {
-    return ["banquet hall", "convention"];
-  }
-  if (/chair|table|furniture|tent|canopy|seating/.test(lower)) {
-    return ["furniture rental", "tent"];
-  }
+  const rule = VENDOR_CATEGORY_RULES.find((r) => r.pattern.test(lower));
+  if (rule) return rule.nominatimTerms;
   const cleanTerm = itemName
     .replace(/&/g, " ")
     .replace(/services|rental|equipment/gi, "")
@@ -298,9 +308,7 @@ async function searchWithNominatim(
   itemName: string,
   location: string
 ): Promise<RawSearchHit[]> {
-  const headers = {
-    "User-Agent": "EventwisePlanner/1.0 (https://eventwise-ai-xi.vercel.app)",
-  };
+  const headers = NOMINATIM_HEADERS;
 
   // Geocode city/locality first so results stay bounded around the event location.
   let viewboxParam = "";
@@ -528,6 +536,33 @@ Return ONLY valid JSON: {"estimatedTotal": number}.`,
   return band.defaultAmount;
 }
 
+async function buildFallbackVendorResult(params: {
+  item: VendorIntakeItem;
+  location: string;
+  guests: number;
+  budgetCap: number;
+  currency: CurrencyCode;
+}): Promise<VendorCategoryResult> {
+  const avg = await estimateAverageCost({
+    itemName: params.item.itemName,
+    category: params.item.category,
+    reason: params.item.reason,
+    location: params.location,
+    guests: params.guests,
+    totalBudget: params.budgetCap,
+    currency: params.currency,
+  });
+  return {
+    itemId: params.item.id,
+    itemName: params.item.itemName,
+    category: params.item.category,
+    mode: "web-search",
+    estimatedAverage: avg,
+    suggestions: [],
+    searchNote: `Could not find verified ${params.item.itemName} listings near ${params.location}. Average estimate for ${params.location}: ${formatMoney(avg, params.currency)}.`,
+  };
+}
+
 export async function resolveVendorsForItems(params: {
   items: VendorIntakeItem[];
   location: string;
@@ -535,7 +570,7 @@ export async function resolveVendorsForItems(params: {
   totalBudget?: number;
   currency: CurrencyCode;
 }): Promise<VendorCategoryResult[]> {
-  const symbol = params.currency === "INR" ? "₹" : "$";
+  const symbol = currencySymbol(params.currency);
   const budgetCap = Math.max(5000, Number(params.totalBudget) || 50000);
 
   const resolveSingle = async (
@@ -587,24 +622,13 @@ export async function resolveVendorsForItems(params: {
     );
 
     if (hits.length === 0) {
-      const avg = await estimateAverageCost({
-        itemName: item.itemName,
-        category: item.category,
-        reason: item.reason,
+      return buildFallbackVendorResult({
+        item,
         location: params.location,
         guests: params.guests,
-        totalBudget: budgetCap,
+        budgetCap,
         currency: params.currency,
       });
-      return {
-        itemId: item.id,
-        itemName: item.itemName,
-        category: item.category,
-        mode: "web-search",
-        estimatedAverage: avg,
-        suggestions: [],
-        searchNote: `Could not find verified ${item.itemName} listings near ${params.location}. Average estimate for ${params.location}: ${symbol}${avg.toLocaleString("en-IN")}.`,
-      };
     }
 
     const systemPrompt = `You extract ONLY genuine local event vendor options from search results.
@@ -706,24 +730,13 @@ ${hits
             : `Could not find verified ${item.itemName} listings near ${params.location}. Average estimate for ${params.location}: ${symbol}${estimatedAvg.toLocaleString("en-IN")}.`,
       };
     } catch {
-      const avg = await estimateAverageCost({
-        itemName: item.itemName,
-        category: item.category,
-        reason: item.reason,
+      return buildFallbackVendorResult({
+        item,
         location: params.location,
         guests: params.guests,
-        totalBudget: budgetCap,
+        budgetCap,
         currency: params.currency,
       });
-      return {
-        itemId: item.id,
-        itemName: item.itemName,
-        category: item.category,
-        mode: "web-search",
-        estimatedAverage: avg,
-        suggestions: [],
-        searchNote: `Could not find verified ${item.itemName} listings near ${params.location}. Average estimate for ${params.location}: ${symbol}${avg.toLocaleString("en-IN")}.`,
-      };
     }
   };
 

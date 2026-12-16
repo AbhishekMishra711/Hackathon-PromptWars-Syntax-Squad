@@ -1,3 +1,4 @@
+import { parseIsoDate } from "@/lib/calendar";
 import { callGeminiJson } from "@/lib/gemini";
 import { runPythonValidator } from "@/lib/python-validator";
 import type {
@@ -11,11 +12,47 @@ import type {
 } from "@/types/planner";
 
 function computeDaysUntil(dateStr: string): number {
-  const target = new Date(dateStr);
-  if (Number.isNaN(target.getTime())) return 14;
+  const parsed = parseIsoDate(dateStr);
+  if (!parsed) return 14;
+  const targetUtc = Date.UTC(parsed.year, parsed.month - 1, parsed.day);
   const now = new Date();
-  const diffMs = target.getTime() - now.getTime();
-  return Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
+  const todayUtc = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.max(0, Math.round((targetUtc - todayUtc) / (1000 * 60 * 60 * 24)));
+}
+
+function resolvePriceBasis(
+  rawBasis: unknown,
+  categoryLower: string,
+  vendorResults: VendorCategoryResult[]
+): PriceBasis {
+  if (/buffer|contingency|emergency|reserve/i.test(categoryLower)) {
+    return "estimate";
+  }
+
+  const basis: PriceBasis =
+    rawBasis === "user-quote" || rawBasis === "sourced" ? rawBasis : "estimate";
+
+  if (!categoryLower) return basis;
+
+  const matchedVendor = vendorResults.find((vr) => {
+    const vrCat = vr.category.toLowerCase();
+    const vrItem = vr.itemName.toLowerCase();
+    return (
+      (vrCat && (categoryLower.includes(vrCat) || vrCat.includes(categoryLower))) ||
+      (vrItem && (categoryLower.includes(vrItem) || vrItem.includes(categoryLower)))
+    );
+  });
+
+  if (!matchedVendor) return basis;
+
+  if (matchedVendor.mode === "user-vendor") {
+    return matchedVendor.suggestions[0]?.isEstimate ? "estimate" : "user-quote";
+  }
+  const firstSugg = matchedVendor.suggestions[0];
+  if (!firstSugg || firstSugg.isEstimate) {
+    return "estimate";
+  }
+  return basis;
 }
 
 function summarizeInputBrief(input: EventInput): string {
@@ -243,34 +280,7 @@ ${(mastermind?.tasks ?? []).map((t, i) => `${i + 1}. [${t.category}] ${t.title}:
     ? data.budgetSplit.map((b, i) => {
         const amt = Math.max(0, Math.round(Number(b.allocatedAmount) || 0));
         const catLower = (b.category || "").toLowerCase();
-        const matchedVendor = vendorResults.find(
-          (vr) =>
-            catLower.includes(vr.category.toLowerCase()) ||
-            vr.category.toLowerCase().includes(catLower) ||
-            catLower.includes(vr.itemName.toLowerCase()) ||
-            vr.itemName.toLowerCase().includes(catLower)
-        );
-
-        let basis: PriceBasis =
-          b.priceBasis === "user-quote" || b.priceBasis === "sourced"
-            ? b.priceBasis
-            : "estimate";
-
-        if (matchedVendor) {
-          if (matchedVendor.mode === "user-vendor") {
-            basis = matchedVendor.suggestions[0]?.isEstimate
-              ? "estimate"
-              : "user-quote";
-          } else {
-            const firstSugg = matchedVendor.suggestions[0];
-            if (!firstSugg || firstSugg.isEstimate) {
-              basis = "estimate";
-            }
-          }
-        }
-        if (/buffer|contingency|emergency|reserve/i.test(catLower)) {
-          basis = "estimate";
-        }
+        const basis = resolvePriceBasis(b.priceBasis, catLower, vendorResults);
 
         return {
           id: b.id || `bud-${i + 1}`,

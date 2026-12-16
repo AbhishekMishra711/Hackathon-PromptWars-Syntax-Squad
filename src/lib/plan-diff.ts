@@ -29,19 +29,33 @@ export interface PlanDiffResult {
   checklistChanges: ChecklistDiffItem[];
 }
 
-function norm(str: string): string {
-  return str.trim().toLowerCase().replace(/\s+/g, " ");
+function norm(str: string | undefined | null): string {
+  return String(str ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+}
+
+/** Group items by normalized key in FIFO order so duplicate keys are not dropped. */
+function buildQueueMap<T>(items: T[], getKey: (item: T) => string): Map<string, T[]> {
+  const map = new Map<string, T[]>();
+  for (const item of items) {
+    const key = getKey(item);
+    const list = map.get(key);
+    if (list) {
+      list.push(item);
+    } else {
+      map.set(key, [item]);
+    }
+  }
+  return map;
 }
 
 export function computePlanDiff(v1: EventPlan, v2: EventPlan): PlanDiffResult {
   // 1. Budget diff matched by normalized category name
   const budgetChanges: BudgetDiffItem[] = [];
-  const v1BudMap = new Map(v1.budgetSplit.map((b) => [norm(b.category), b]));
-  const v2BudMap = new Map(v2.budgetSplit.map((b) => [norm(b.category), b]));
+  const v1BudQueues = buildQueueMap(v1.budgetSplit, (b) => norm(b.category));
 
   for (const item2 of v2.budgetSplit) {
-    const key = norm(item2.category);
-    const item1 = v1BudMap.get(key);
+    const queue = v1BudQueues.get(norm(item2.category));
+    const item1 = queue?.shift();
     if (!item1) {
       budgetChanges.push({
         kind: "added",
@@ -58,8 +72,8 @@ export function computePlanDiff(v1: EventPlan, v2: EventPlan): PlanDiffResult {
     }
   }
 
-  for (const item1 of v1.budgetSplit) {
-    if (!v2BudMap.has(norm(item1.category))) {
+  for (const remaining of v1BudQueues.values()) {
+    for (const item1 of remaining) {
       budgetChanges.push({
         kind: "removed",
         category: item1.category,
@@ -68,14 +82,13 @@ export function computePlanDiff(v1: EventPlan, v2: EventPlan): PlanDiffResult {
     }
   }
 
-  // 2. Schedule diff matched by normalized title first, then unmatched removals/additions
+  // 2. Schedule diff matched by normalized title (FIFO for repeated titles)
   const scheduleChanges: ScheduleDiffItem[] = [];
-  const v1SchMap = new Map(v1.schedule.map((s) => [norm(s.title), s]));
-  const v2SchMap = new Map(v2.schedule.map((s) => [norm(s.title), s]));
+  const v1SchQueues = buildQueueMap(v1.schedule, (s) => norm(s.title));
 
   for (const s2 of v2.schedule) {
-    const key = norm(s2.title);
-    const s1 = v1SchMap.get(key);
+    const queue = v1SchQueues.get(norm(s2.title));
+    const s1 = queue?.shift();
     const t2 = `${s2.startTime}–${s2.endTime}`;
     if (!s1) {
       scheduleChanges.push({
@@ -100,8 +113,8 @@ export function computePlanDiff(v1: EventPlan, v2: EventPlan): PlanDiffResult {
     }
   }
 
-  for (const s1 of v1.schedule) {
-    if (!v2SchMap.has(norm(s1.title))) {
+  for (const remaining of v1SchQueues.values()) {
+    for (const s1 of remaining) {
       scheduleChanges.push({
         kind: "removed",
         oldTime: `${s1.startTime}–${s1.endTime}`,

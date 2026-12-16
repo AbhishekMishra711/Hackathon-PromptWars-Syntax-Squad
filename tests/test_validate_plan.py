@@ -83,6 +83,33 @@ class TestValidatePlan(unittest.TestCase):
         self.assertIsNone(parse_minutes("25:00"))
         self.assertIsNone(parse_minutes("invalid"))
 
+    def test_detects_nested_spanning_overlap(self):
+        payload = self._base_valid_payload()
+        payload["plan"]["schedule"] = [
+            {"startTime": "09:30", "endTime": "14:00", "title": "Long Block"},
+            {"startTime": "10:00", "endTime": "10:30", "title": "Nested 1"},
+            {"startTime": "11:00", "endTime": "12:00", "title": "Nested 2"},
+            {"startTime": "14:00", "endTime": "16:00", "title": "Wrap-up"},
+        ]
+        res = validate_plan(payload)
+        overlap_ids = [i["id"] for i in res["issues"] if i["id"].startswith("py-overlap-")]
+        self.assertEqual(len(overlap_ids), 2)
+
+    def test_explicit_zero_contingency_does_not_require_buffer(self):
+        payload = self._base_valid_payload()
+        payload["input"]["contingencyPercent"] = 0
+        payload["plan"]["budgetSplit"] = payload["plan"]["budgetSplit"][:3]
+        res = validate_plan(payload)
+        ids = [i["id"] for i in res["issues"]]
+        self.assertNotIn("py-budget-buffer", ids)
+
+    def test_handles_malformed_non_dict_entries(self):
+        payload = self._base_valid_payload()
+        payload["plan"]["budgetSplit"].append(None)
+        payload["plan"]["schedule"].append("bad-entry")
+        res = validate_plan(payload)
+        self.assertTrue(res["withinBudget"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import nodemailer from "nodemailer";
+import { slugify } from "@/lib/format";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -31,11 +32,7 @@ function escapeHtml(raw: string): string {
 }
 
 function safeStem(raw: string | undefined): string {
-  const clean = (raw || "eventwise-plan")
-    .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, "-")
-    .replace(/(^-|-$)/g, "");
-  return clean || "eventwise-plan";
+  return slugify(raw || "", "eventwise-plan");
 }
 
 export async function POST(req: Request) {

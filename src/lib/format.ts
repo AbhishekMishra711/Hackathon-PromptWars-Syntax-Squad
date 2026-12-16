@@ -27,10 +27,24 @@ export function sanitizeAgentText(text: string): string {
     .replace(/\bcontingency buffer\b/gi, "safety buffer");
 }
 
+/** Return the display symbol for a supported currency code. */
+export function currencySymbol(currency: CurrencyCode): string {
+  return currency === "INR" ? "₹" : "$";
+}
+
 /** Format an integer or decimal amount with its currency symbol. */
 export function formatMoney(amount: number, currency: CurrencyCode): string {
-  const symbol = currency === "INR" ? "₹" : "$";
-  return `${symbol}${amount.toLocaleString("en-IN")}`;
+  return `${currencySymbol(currency)}${amount.toLocaleString("en-IN")}`;
+}
+
+/** Convert an arbitrary label into a lowercase URL/filename-safe slug. */
+export function slugify(raw: string, fallback = "event"): string {
+  return (
+    String(raw || "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)/g, "") || fallback
+  );
 }
 
 /** Validate that a URL uses an explicit http or https scheme (blocks javascript:/data: URIs). */
