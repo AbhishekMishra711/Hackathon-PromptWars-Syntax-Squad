@@ -135,42 +135,15 @@ export function PlanResultsPanel({
   const [phaseFilter, setPhaseFilter] = useState<
     "All" | "Pre-Event" | "Day-Of" | "Post-Event"
   >("All");
-  const [userScrolledUp, setUserScrolledUp] = useState(false);
 
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
-  const autoFollowRef = useRef(true);
-
-  const handleWorkspaceScroll = () => {
-    const el = scrollContainerRef.current;
-    if (!el || activeSection !== "view-run") return;
-    const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-    if (distFromBottom > 72) {
-      autoFollowRef.current = false;
-      setUserScrolledUp(true);
-    } else if (distFromBottom <= 48) {
-      autoFollowRef.current = true;
-      setUserScrolledUp(false);
-    }
-  };
 
   useEffect(() => {
-    if (activeSection !== "view-run") {
-      autoFollowRef.current = true;
-      setUserScrolledUp(false);
-      return;
-    }
-    const el = scrollContainerRef.current;
-    if (!el || !autoFollowRef.current) return;
-    el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-  }, [logs.length, activeAgent, activeSection]);
-
-  const jumpToLatest = () => {
+    if (activeSection !== "view-run") return;
     const el = scrollContainerRef.current;
     if (!el) return;
-    autoFollowRef.current = true;
-    setUserScrolledUp(false);
-    el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
-  };
+    el.scrollTo({ top: 0, behavior: "smooth" });
+  }, [activeAgent?.name, activeSection]);
 
   const plan = plans[selectedVersionIndex] ?? plans[0] ?? null;
 
@@ -512,7 +485,6 @@ export function PlanResultsPanel({
       {/* Main Workspace Panel */}
       <div
         ref={scrollContainerRef}
-        onScroll={handleWorkspaceScroll}
         className={
           activeSection === "calendar"
             ? "relative flex min-h-0 flex-1 flex-col overflow-hidden p-4 sm:p-5"
@@ -1170,17 +1142,6 @@ export function PlanResultsPanel({
               currency={input.currency}
               showDiffSection={true}
             />
-            {userScrolledUp && isBusy && (
-              <div className="sticky bottom-3 mt-3 flex justify-center">
-                <button
-                  type="button"
-                  onClick={jumpToLatest}
-                  className="rounded-full border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-medium text-[#1E4EEB] transition hover:border-[#1E4EEB] hover:bg-blue-50"
-                >
-                  Jump to latest ↓
-                </button>
-              </div>
-            )}
           </div>
         )}
       </div>

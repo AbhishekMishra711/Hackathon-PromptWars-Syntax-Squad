@@ -937,6 +937,7 @@ export function AgentPipelinePanel({
               role={activeInfo.role}
               message={sanitizeAgentText(activeAgent.message)}
               startedAt={activeAgent.startedAt}
+              autoScroll={false}
               accent={
                 isBuilderActive
                   ? "emerald"

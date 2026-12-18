@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 interface ThinkingCardProps {
   title: string;
@@ -9,6 +9,7 @@ interface ThinkingCardProps {
   startedAt: number;
   steps?: string[];
   accent?: "blue" | "emerald" | "amber";
+  autoScroll?: boolean;
 }
 
 const ACCENT_MAP = {
@@ -38,7 +39,11 @@ function getDefaultSteps(title: string): string[] {
       "Preparing action tasks for timeline & budget",
     ];
   }
-  if (lower.includes("vendor") || lower.includes("discovery")) {
+  if (
+    lower.includes("vendor") ||
+    lower.includes("discovery") ||
+    lower.includes("search")
+  ) {
     return [
       "Searching local vendors near your venue",
       "Filtering real listings and city pricing",
@@ -70,8 +75,10 @@ export function ThinkingCard({
   startedAt,
   steps,
   accent = "blue",
+  autoScroll = true,
 }: ThinkingCardProps) {
   const [elapsed, setElapsed] = useState(0);
+  const cardRef = useRef<HTMLDivElement | null>(null);
   const tone = ACCENT_MAP[accent];
 
   useEffect(() => {
@@ -81,6 +88,17 @@ export function ThinkingCard({
     }, 100);
     return () => clearInterval(id);
   }, [startedAt]);
+
+  useEffect(() => {
+    if (!autoScroll) return;
+    const t = window.setTimeout(() => {
+      cardRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "end",
+      });
+    }, 50);
+    return () => window.clearTimeout(t);
+  }, [autoScroll, title, startedAt]);
 
   const activeSteps = steps && steps.length > 0 ? steps : getDefaultSteps(title);
   const currentStepIdx = Math.min(
@@ -93,7 +111,10 @@ export function ThinkingCard({
   );
 
   return (
-    <div className="animate-fade-slide thinking-border-wrap -translate-y-0.5 rounded-2xl p-[2.5px] shadow-[0_12px_28px_-10px_rgba(30,78,235,0.22)]">
+    <div
+      ref={cardRef}
+      className="animate-fade-slide thinking-border-wrap -translate-y-0.5 rounded-2xl p-[2.5px] shadow-[0_12px_28px_-10px_rgba(30,78,235,0.22)]"
+    >
       <div className="rounded-[13.5px] bg-white p-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-sm">

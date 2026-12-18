@@ -1,13 +1,15 @@
 const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta";
 
-// Ordered from fastest/most reliable free models to fallbacks
+// Ordered from fastest, lowest-latency verified free models to fallbacks
 const MODEL_CANDIDATES = [
-  "gemini-3.5-flash-lite",
-  "gemini-flash-lite-latest",
-  "gemini-3.5-flash",
   "gemini-3.1-flash-lite",
+  "gemini-3.1-flash-lite-preview",
+  "gemini-flash-lite-latest",
+  "gemini-3-flash-preview",
   "gemini-flash-latest",
 ];
+
+let preferredModel: string | null = null;
 
 interface GeminiCallOptions {
   systemPrompt: string;
@@ -43,14 +45,21 @@ export async function callGeminiJson<T>({
 
   let lastError = "Unknown Gemini error";
 
-  for (const model of MODEL_CANDIDATES) {
+  const orderedCandidates = preferredModel
+    ? [
+        preferredModel,
+        ...MODEL_CANDIDATES.filter((m) => m !== preferredModel),
+      ]
+    : MODEL_CANDIDATES;
+
+  for (const model of orderedCandidates) {
     try {
       const res = await fetch(
         `${GEMINI_BASE}/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          signal: AbortSignal.timeout(18000),
+          signal: AbortSignal.timeout(12000),
           body: JSON.stringify({
             systemInstruction: {
               parts: [{ text: systemPrompt }],
@@ -91,6 +100,7 @@ export async function callGeminiJson<T>({
       }
 
       const parsed = JSON.parse(stripJsonFences(textPart)) as T;
+      preferredModel = model;
       return { data: parsed, modelUsed: model };
     } catch (err) {
       const rawMsg = err instanceof Error ? err.message : String(err);
